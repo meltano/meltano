@@ -254,14 +254,16 @@ def test_example_library(
 
 @pytest.mark.parametrize(
     "missing_fixture",
-    ["meltano_yml", "ending_meltano_yml"],
+    ("meltano_yml", "ending_meltano_yml"),
 )
 def test_discover_example_library_tests_skips_incomplete_directories(
     tmp_path, missing_fixture, monkeypatch
 ):
-    """Regression: a directory that has ``index.md`` but is missing one of
-    the other required fixtures must be skipped by the collector rather
-    than silently included.
+    """Regression: incomplete example-library directories are skipped.
+
+    A directory that has ``index.md`` but is missing one of the other
+    required fixtures must be skipped by the collector rather than
+    silently included.
 
     Mirrors the original ``validate.sh`` behaviour, where the shell flow
     rejected a directory if any of the three files (``index.md``,
@@ -311,8 +313,9 @@ def test_discover_example_library_tests_skips_incomplete_directories(
 def test_example_library_skip_guards_cover_env_dependent_branches(
     tmp_path, monkeypatch
 ):
-    """Drive the skip guards of ``test_example_library`` that a Linux CI run
-    cannot exercise on its own.
+    """Drive ``test_example_library`` skip guards not exercised by Linux CI.
+
+    These skip guards cannot be exercised by a Linux CI run on its own:
 
     * The ``sys.platform != "linux"`` guard never fires on the ubuntu matrix,
       so it has to be forced with a patched platform.
@@ -351,8 +354,10 @@ def test_example_library_skip_guards_cover_env_dependent_branches(
 
 
 def test_per_test_validate_and_bootstrap_guards(tmp_path, monkeypatch):
-    """Cover helper and fixture branches that never fire against the real
-    example-library tree or on Linux runners.
+    """Cover helper and fixture branches never fired by normal CI runs.
+
+    These branches never fire against the real example-library tree or on
+    Linux runners:
 
     * No example-library directory ships a ``validate.sh`` today, so the
       per-test assertion branch of ``_run_per_test_validate`` is dead in the
