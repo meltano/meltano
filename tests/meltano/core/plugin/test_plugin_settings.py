@@ -1202,6 +1202,22 @@ class TestSettingsSnapshot:
         assert subject.get("test") == "from_override"
         assert subject.as_dict()["test"] == "from_override"
 
+    def test_env_merged_once_per_service_per_call(
+        self,
+        subject: PluginSettingsService,
+        monkeypatch: pytest.MonkeyPatch,
+        env_var: t.Callable[[PluginSettingsService, str], str],
+    ) -> None:
+        @_with_settings_snapshot
+        def read_env_twice() -> tuple[dict[str, str], dict[str, str]]:
+            return subject.env, subject.env
+
+        first, second = read_env_twice()
+        assert first is second
+
+        monkeypatch.setitem(subject.env_override, env_var(subject, "test"), "new")
+        assert subject.get("test") == "new"
+
     def test_settings_env_for_extras_computed_once_per_call(
         self,
         subject: PluginSettingsService,

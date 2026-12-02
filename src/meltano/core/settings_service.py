@@ -9,6 +9,7 @@ import sys
 import typing as t
 import warnings
 from abc import ABC, abstractmethod
+from collections import ChainMap
 from contextlib import contextmanager
 from contextvars import ContextVar
 from dataclasses import dataclass, field
@@ -31,7 +32,7 @@ else:
     from typing_extensions import override
 
 if t.TYPE_CHECKING:
-    from collections.abc import Callable, Iterable, Mapping
+    from collections.abc import Callable, Iterable
 
     from meltano.core.project import Project
     from meltano.core.setting_definition import EnvVar, SettingDefinition
@@ -90,7 +91,8 @@ class _SettingsSnapshot:
     """Inputs frozen for one top-level settings call, and values derived from them."""
 
     environ: dict[str, str]
-    settings_env_for_extras: dict[tuple, Mapping[str, str]] = field(
+    env: dict[SettingsService, dict[str, str]] = field(default_factory=dict)
+    settings_env_for_extras: dict[tuple, dict[str, str]] = field(
         default_factory=dict,
     )
 
@@ -223,11 +225,15 @@ class SettingsService(ABC):
     def env(self) -> dict[str, str]:
         """Environment as a dict.
 
-        During a settings call, reads `os.environ` from the call's snapshot.
+        During a settings call, it is built once per service from the call's
+        snapshot of `os.environ`, and every read returns that same dict.
         """
         snapshot = _active_snapshot.get()
-        environ = snapshot.environ if snapshot else os.environ
-        return {**environ, **self.env_override}
+        if snapshot is None:
+            return {**os.environ, **self.env_override}
+        if self not in snapshot.env:
+            snapshot.env[self] = {**snapshot.environ, **self.env_override}
+        return snapshot.env[self]
 
     @_with_settings_snapshot
     def config_with_metadata(
@@ -375,9 +381,9 @@ class SettingsService(ABC):
             "setting": setting_def,
         }
 
-        expandable_env = {**self.project.dotenv_env, **self.env}
+        expandable_env = ChainMap(self.env, self.project.dotenv_env)
         if setting_def and setting_def.is_extra:
-            expandable_env.update(
+            expandable_env = expandable_env.new_child(
                 self._settings_env_for_extras(
                     redacted=redacted,
                     source=source,
@@ -475,7 +481,7 @@ class SettingsService(ABC):
         redacted: bool,
         source: SettingValueStore,
         source_manager: SettingsStoreManager | None,
-    ) -> Mapping[str, str]:
+    ) -> dict[str, str]:
         """Return non-extra settings as env vars, so extras can reference them.
 
         Kept in the snapshot: computing it resolves every non-extra setting, and
