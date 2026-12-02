@@ -11,7 +11,7 @@ import warnings
 from abc import ABC, abstractmethod
 from contextlib import contextmanager
 from contextvars import ContextVar
-from dataclasses import dataclass
+from dataclasses import dataclass, field
 
 from meltano.core.setting_definition import SettingKind
 from meltano.core.settings_store import SettingValueStore
@@ -31,7 +31,7 @@ else:
     from typing_extensions import override
 
 if t.TYPE_CHECKING:
-    from collections.abc import Callable, Iterable
+    from collections.abc import Callable, Iterable, Mapping
 
     from meltano.core.project import Project
     from meltano.core.setting_definition import EnvVar, SettingDefinition
@@ -90,6 +90,9 @@ class _SettingsSnapshot:
     """Inputs frozen for one top-level settings call, and values derived from them."""
 
     environ: dict[str, str]
+    settings_env_for_extras: dict[tuple, Mapping[str, str]] = field(
+        default_factory=dict,
+    )
 
 
 _active_snapshot: ContextVar[_SettingsSnapshot | None] = ContextVar(
@@ -375,8 +378,7 @@ class SettingsService(ABC):
         expandable_env = {**self.project.dotenv_env, **self.env}
         if setting_def and setting_def.is_extra:
             expandable_env.update(
-                self.as_env(
-                    extras=False,
+                self._settings_env_for_extras(
                     redacted=redacted,
                     source=source,
                     source_manager=source_manager,
@@ -465,6 +467,31 @@ class SettingsService(ABC):
             )
 
         return value, metadata
+
+    @_with_settings_snapshot
+    def _settings_env_for_extras(
+        self,
+        *,
+        redacted: bool,
+        source: SettingValueStore,
+        source_manager: SettingsStoreManager | None,
+    ) -> Mapping[str, str]:
+        """Return non-extra settings as env vars, so extras can reference them.
+
+        Kept in the snapshot: computing it resolves every non-extra setting, and
+        every extra needs it.
+        """
+        snapshot = t.cast("_SettingsSnapshot", _active_snapshot.get())
+        cache = snapshot.settings_env_for_extras
+        key = (self, redacted, source, source_manager)
+        if key not in cache:
+            cache[key] = self.as_env(
+                extras=False,
+                redacted=redacted,
+                source=source,
+                source_manager=source_manager,
+            )
+        return cache[key]
 
     def get_with_source(self, *args: t.Any, **kwargs: t.Any) -> tuple[t.Any, t.Any]:
         """Get a setting value along with its source.

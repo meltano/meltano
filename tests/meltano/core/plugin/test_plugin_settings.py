@@ -18,7 +18,9 @@ from meltano.core.settings_service import (
     FEATURE_FLAG_PREFIX,
     REDACTED_VALUE,
     FeatureFlags,
+    SettingsService,
     SettingValueStore,
+    _with_settings_snapshot,
 )
 from meltano.core.settings_store import (
     ConflictingSettingValueException,
@@ -1197,3 +1199,54 @@ class TestSettingsSnapshot:
         )
         assert subject.get("test") == "from_override"
         assert subject.as_dict()["test"] == "from_override"
+
+    def test_settings_env_for_extras_computed_once_per_call(
+        self,
+        subject: PluginSettingsService,
+        monkeypatch: pytest.MonkeyPatch,
+    ) -> None:
+        calls = []
+        as_env = SettingsService.as_env
+
+        def recording_as_env(
+            service: SettingsService,
+            **kwargs: t.Any,
+        ) -> dict[str, str]:
+            calls.append((service, *kwargs.values()))
+            return as_env(service, **kwargs)
+
+        monkeypatch.setattr(SettingsService, "as_env", recording_as_env)
+        subject.as_dict(extras=True, process=True)
+        assert calls
+        assert len(calls) == len(set(calls))
+
+    def test_settings_env_for_extras_keyed_by_service_and_redacted(
+        self,
+        inherited_tap: ProjectPlugin,
+        plugin_settings_service_factory: PluginSettingsServiceFactory,
+        monkeypatch: pytest.MonkeyPatch,
+    ) -> None:
+        monkeypatch.setitem(inherited_tap.parent.config, "test", "from_parent")
+        monkeypatch.setitem(inherited_tap.config, "test", "from_child")
+        monkeypatch.setitem(inherited_tap.config, "secure", "s3cret")
+        child = plugin_settings_service_factory(inherited_tap)
+        parent = child.inherited_settings_service
+        assert parent is not None
+        cases = [
+            (svc, redacted) for svc in (child, parent) for redacted in (False, True)
+        ]
+
+        @_with_settings_snapshot
+        def resolve_in_one_snapshot() -> list[dict[str, str]]:
+            return [
+                svc._settings_env_for_extras(
+                    redacted=redacted,
+                    source=SettingValueStore.AUTO,
+                    source_manager=None,
+                )
+                for svc, redacted in cases
+            ]
+
+        assert resolve_in_one_snapshot() == [
+            svc.as_env(extras=False, redacted=redacted) for svc, redacted in cases
+        ]
