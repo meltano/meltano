@@ -1,5 +1,6 @@
 from __future__ import annotations
 
+import os
 import platform
 import re
 import typing as t
@@ -1157,3 +1158,42 @@ class TestPluginSettingsService:
             env_override={"SHARED_ENV_VAR": "from_child"},
         )
         assert child_service.env_override.get("SHARED_ENV_VAR") == "from_child"
+
+
+class TestSettingsSnapshot:
+    def test_environ_copied_once_per_call(
+        self,
+        subject: PluginSettingsService,
+        monkeypatch: pytest.MonkeyPatch,
+    ) -> None:
+        copies = 0
+        environ_iter = os._Environ.__iter__
+
+        def counting_iter(environ: os._Environ) -> t.Iterator[str]:
+            nonlocal copies
+            copies += 1
+            return environ_iter(environ)
+
+        monkeypatch.setattr(os._Environ, "__iter__", counting_iter)
+        subject.as_dict(extras=True, process=True)
+        assert copies == 1
+
+        copies = 0
+        subject.get("_select")
+        assert copies == 1
+
+    def test_env_override_wins_over_environ(
+        self,
+        tap: ProjectPlugin,
+        plugin_settings_service_factory: PluginSettingsServiceFactory,
+        monkeypatch: pytest.MonkeyPatch,
+        env_var,
+    ) -> None:
+        name = env_var(plugin_settings_service_factory(tap), "test")
+        monkeypatch.setenv(name, "from_environ")
+        subject = plugin_settings_service_factory(
+            tap,
+            env_override={name: "from_override"},
+        )
+        assert subject.get("test") == "from_override"
+        assert subject.as_dict()["test"] == "from_override"

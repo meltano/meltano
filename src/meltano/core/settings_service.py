@@ -3,12 +3,15 @@
 from __future__ import annotations
 
 import enum
+import functools
 import os
 import sys
 import typing as t
 import warnings
 from abc import ABC, abstractmethod
 from contextlib import contextmanager
+from contextvars import ContextVar
+from dataclasses import dataclass
 
 from meltano.core.setting_definition import SettingKind
 from meltano.core.settings_store import SettingValueStore
@@ -28,7 +31,7 @@ else:
     from typing_extensions import override
 
 if t.TYPE_CHECKING:
-    from collections.abc import Iterable
+    from collections.abc import Callable, Iterable
 
     from meltano.core.project import Project
     from meltano.core.setting_definition import EnvVar, SettingDefinition
@@ -80,6 +83,44 @@ class FeatureNotAllowedException(Exception):
             string representation of the error
         """
         return f"{self.feature} not enabled."
+
+
+@dataclass
+class _SettingsSnapshot:
+    """Inputs frozen for one top-level settings call, and values derived from them."""
+
+    environ: dict[str, str]
+
+
+_active_snapshot: ContextVar[_SettingsSnapshot | None] = ContextVar(
+    "meltano_settings_snapshot",
+    default=None,
+)
+
+_Params = t.ParamSpec("_Params")
+_Return = t.TypeVar("_Return")
+
+
+def _with_settings_snapshot(
+    func: Callable[_Params, _Return],
+) -> Callable[_Params, _Return]:
+    """Run `func` with a settings snapshot, taking one if none is active.
+
+    The top-level call snapshots `os.environ`, and nested calls reuse it.
+    """
+
+    @functools.wraps(func)
+    def wrapper(*args: _Params.args, **kwargs: _Params.kwargs) -> _Return:
+        if _active_snapshot.get() is not None:
+            return func(*args, **kwargs)
+
+        token = _active_snapshot.set(_SettingsSnapshot(environ=dict(os.environ)))
+        try:
+            return func(*args, **kwargs)
+        finally:
+            _active_snapshot.reset(token)
+
+    return wrapper
 
 
 class SettingsService(ABC):
@@ -177,9 +218,15 @@ class SettingsService(ABC):
 
     @property
     def env(self) -> dict[str, str]:
-        """Environment as a dict."""
-        return {**os.environ, **self.env_override}
+        """Environment as a dict.
 
+        During a settings call, reads `os.environ` from the call's snapshot.
+        """
+        snapshot = _active_snapshot.get()
+        environ = snapshot.environ if snapshot else os.environ
+        return {**environ, **self.env_override}
+
+    @_with_settings_snapshot
     def config_with_metadata(
         self,
         *,
@@ -286,6 +333,7 @@ class SettingsService(ABC):
 
         return env
 
+    @_with_settings_snapshot
     def get_with_metadata(
         self,
         name: str,
