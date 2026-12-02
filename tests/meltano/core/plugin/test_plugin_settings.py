@@ -312,7 +312,7 @@ class TestPluginSettingsService:
         assert by_name["test_environment"].is_custom
 
         with project.meltano_update() as meltano:
-            plugin = meltano.plugins.extractors[0]
+            plugin = _plugin_named(meltano.plugins.extractors, subject.plugin.name)
             assert "test_environment" not in plugin.config
 
             dev_environment = meltano.environments[0]
@@ -550,21 +550,21 @@ class TestPluginSettingsService:
         subject.set("test_b", "THIS_IS_FROM_YML", store=store)
 
         with project.meltano_update() as meltano:
-            extractor = meltano.plugins.extractors[0]
+            extractor = _plugin_named(meltano.plugins.extractors, subject.plugin.name)
             assert extractor.config["test_a"] == "THIS_IS_FROM_YML"
             assert extractor.config["test_b"] == "THIS_IS_FROM_YML"
 
         subject.unset("test_a", store=store)
 
         with project.meltano_update() as meltano:
-            extractor = meltano.plugins.extractors[0]
+            extractor = _plugin_named(meltano.plugins.extractors, subject.plugin.name)
             assert "test_a" not in extractor.config
             assert extractor.config["test_b"] == "THIS_IS_FROM_YML"
 
         subject.reset(store=store)
 
         with project.meltano_update() as meltano:
-            extractor = meltano.plugins.extractors[0]
+            extractor = _plugin_named(meltano.plugins.extractors, subject.plugin.name)
             assert "test_a" not in extractor.config
             assert "test_b" not in extractor.config
 
@@ -707,7 +707,9 @@ class TestPluginSettingsService:
 
         def yml_config():
             with project.meltano_update() as meltano:
-                extractor = meltano.plugins.extractors[0]
+                extractor = _plugin_named(
+                    meltano.plugins.extractors, subject.plugin.name
+                )
                 return extractor.config
 
         def final_config():
@@ -1250,3 +1252,7 @@ class TestSettingsSnapshot:
         assert resolve_in_one_snapshot() == [
             svc.as_env(extras=False, redacted=redacted) for svc, redacted in cases
         ]
+
+
+def _plugin_named(plugins: t.Iterable[ProjectPlugin], name: str) -> ProjectPlugin:
+    return next(plugin for plugin in plugins if plugin.name == name)
