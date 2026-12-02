@@ -39,6 +39,8 @@ else:
     from typing_extensions import override
 
 if t.TYPE_CHECKING:
+    from collections.abc import Mapping
+
     from sqlalchemy.orm import Session
 
     from meltano.core.plugin.settings_service import PluginSettingsService
@@ -368,7 +370,7 @@ class BaseEnvStoreManager(SettingsStoreManager):
 
     @property
     @abstractmethod
-    def env(self) -> dict[str, str]:
+    def env(self) -> Mapping[str, str]:
         """Abstract environment values property."""
 
     @override
@@ -442,7 +444,7 @@ class EnvStoreManager(BaseEnvStoreManager):
 
     @property
     @override
-    def env(self) -> dict[str, str]:
+    def env(self) -> Mapping[str, str]:
         """Values from the calling terminals environment."""
         return self.settings_service.env
 
