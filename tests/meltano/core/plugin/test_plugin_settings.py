@@ -1191,7 +1191,7 @@ class TestSettingsSnapshot:
         tap: ProjectPlugin,
         plugin_settings_service_factory: PluginSettingsServiceFactory,
         monkeypatch: pytest.MonkeyPatch,
-        env_var,
+        env_var: t.Callable[[PluginSettingsService, str], str],
     ) -> None:
         name = env_var(plugin_settings_service_factory(tap), "test")
         monkeypatch.setenv(name, "from_environ")
@@ -1244,6 +1244,7 @@ class TestSettingsSnapshot:
         plugin_settings_service_factory: PluginSettingsServiceFactory,
         monkeypatch: pytest.MonkeyPatch,
     ) -> None:
+        assert inherited_tap.parent is not None
         monkeypatch.setitem(inherited_tap.parent.config, "test", "from_parent")
         monkeypatch.setitem(inherited_tap.config, "test", "from_child")
         monkeypatch.setitem(inherited_tap.config, "secure", "s3cret")
