@@ -128,13 +128,19 @@ runs:
         for i in {1..6}; do
           sleep 10
           RESPONSE="$(curl --fail-with-body --no-progress-meter -H "Authorization: token ${INPUTS_TOKEN}" \
-              "https://api.github.com/repos/meltano/meltano/code-scanning/alerts?tool_name=Grype&state=open&ref=${GITHUB_REF}")"
+              "https://api.github.com/repos/meltano/meltano/code-scanning/alerts?tool_name=Grype&state=open&ref=${GITHUB_REF}&per_page=100")"
           CURL_EXIT_CODE=$?
           if [ $CURL_EXIT_CODE -ne 0 ]; then
             echo "Attempt $i: failed to fetch code scanning alerts from GitHub API (curl exit code: $CURL_EXIT_CODE), retrying..."
             continue
           fi
 
+          # Alerts for every image on this ref are returned; only count this image's
+          echo "Open alerts by category:"
+          jq -r 'group_by(.most_recent_instance.category)[] | "  \(.[0].most_recent_instance.category): \(length)"' <<<"$RESPONSE" || true
+          RESPONSE="$(jq --arg category "$CATEGORY" \
+              '[.[] | select((.most_recent_instance.category // "" | rtrimstr("/")) == $category)]' \
+              <<<"$RESPONSE")"
           NUM_ISSUES="$(jq length <<<"$RESPONSE")"
           [[ "$NUM_ISSUES" =~ ^[0-9]+$ ]] && break
           echo "Attempt $i: could not get a numeric response from GitHub API, retrying..."
@@ -144,7 +150,7 @@ runs:
         # Fetch dismissed alerts and subtract any whose rule IDs overlap with the open set.
         if [[ "$NUM_ISSUES" -gt 0 ]]; then
           DISMISSED="$(curl --fail-with-body --no-progress-meter -H "Authorization: token ${INPUTS_TOKEN}" \
-              "https://api.github.com/repos/meltano/meltano/code-scanning/alerts?tool_name=Grype&state=dismissed&ref=${GITHUB_REF}")"
+              "https://api.github.com/repos/meltano/meltano/code-scanning/alerts?tool_name=Grype&state=dismissed&ref=${GITHUB_REF}&per_page=100")"
           if DISMISSED_RULES="$(jq -r '[.[].rule.id]' <<<"$DISMISSED")"; then
             NUM_ISSUES="$(jq --argjson dismissed "$DISMISSED_RULES" \
               '[.[] | select(.rule.id as $r | ($dismissed | index($r)) == null)] | length' \
@@ -155,6 +161,7 @@ runs:
         [ "$NUM_ISSUES" = '0' ] # Error if there are any alerts that are neither fixed nor dismissed
       env:
         INPUTS_TOKEN: ${{ inputs.token }}
+        CATEGORY: python-${{ inputs.python-version }}
 
     - name: Login to the registry
       uses: docker/login-action@dbcb813823bdd20940b903addbd779551569679f # v4.6.0
