@@ -6,6 +6,7 @@ import re
 import typing as t
 import warnings
 from datetime import datetime, timezone
+from unittest import mock
 
 import dotenv
 import pytest
@@ -1164,26 +1165,19 @@ class TestPluginSettingsService:
 
 
 class TestSettingsSnapshot:
-    def test_environ_copied_at_most_once_per_call(
+    def test_environ_never_copied(
         self,
         subject: PluginSettingsService,
         monkeypatch: pytest.MonkeyPatch,
     ) -> None:
-        copies = 0
-        environ_iter = os._Environ.__iter__
-
-        def counting_iter(environ: os._Environ) -> t.Iterator[str]:
-            nonlocal copies
-            copies += 1
-            return environ_iter(environ)
-
-        monkeypatch.setattr(os._Environ, "__iter__", counting_iter)
+        environ_iter = mock.create_autospec(
+            os._Environ.__iter__,
+            side_effect=os._Environ.__iter__,
+        )
+        monkeypatch.setattr(os._Environ, "__iter__", environ_iter)
         subject.as_dict(extras=True, process=True)
-        assert copies <= 1
-
-        copies = 0
         subject.get("_select")
-        assert copies <= 1
+        environ_iter.assert_not_called()
 
     def test_env_override_wins_over_environ(
         self,
