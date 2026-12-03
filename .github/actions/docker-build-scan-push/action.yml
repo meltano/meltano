@@ -150,11 +150,13 @@ runs:
         done
 
         # GitHub re-opens dismissed alerts when a new SARIF is uploaded (e.g. on job retry).
-        # Fetch dismissed alerts and subtract any whose rule IDs overlap with the open set.
+        # Fetch this image's dismissed alerts and subtract any whose rule IDs overlap with the open set.
         if [[ "$NUM_ISSUES" -gt 0 ]]; then
           DISMISSED="$(curl --fail-with-body --no-progress-meter -H "Authorization: token ${INPUTS_TOKEN}" \
               "https://api.github.com/repos/meltano/meltano/code-scanning/alerts?tool_name=Grype&state=dismissed&ref=${GITHUB_REF}&per_page=100")"
-          if DISMISSED_RULES="$(jq -r '[.[].rule.id]' <<<"$DISMISSED")"; then
+          if DISMISSED_RULES="$(jq -r --arg category "$CATEGORY" \
+              '[.[] | select((.most_recent_instance.category // "" | rtrimstr("/")) == $category) | .rule.id]' \
+              <<<"$DISMISSED")"; then
             NUM_ISSUES="$(jq --argjson dismissed "$DISMISSED_RULES" \
               '[.[] | select(.rule.id as $r | ($dismissed | index($r)) == null)] | length' \
               <<<"$RESPONSE")"
