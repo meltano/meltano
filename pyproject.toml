@@ -477,6 +477,17 @@ ignore = [
   "GHSA-jqc4-5cvw-7w85",  # Fixed in filelock 4.2.1 (Python 3.11+)
   "GHSA-v4x8-3wr5-3wq8",  # Fixed in filelock 4.2.1 (Python 3.11+)
   "GHSA-crv4-6mhj-j5jh",  # Fixed in filelock 4.2.1 (Python 3.11+)
+  "GHSA-rfpc-qcw5-3pc4",  # Fixed in filelock 4.2.1 (Python 3.11+)
+  "GHSA-9c4x-gm8v-wgc4",  # Fixed in filelock 4.2.1 (Python 3.11+)
+  "GHSA-fq56-3cx3-fjxp",  # Fixed in filelock 4.2.1 (Python 3.11+)
+  "GHSA-cwqr-hh33-gh44",  # Fixed in filelock 4.2.1 (Python 3.11+)
+  "GHSA-9j6q-wvj5-jgjg",  # Fixed in filelock 4.2.1 (Python 3.11+)
+  "GHSA-6627-m3xw-93mp",  # Fixed in filelock 4.2.1 (Python 3.11+)
+  "GHSA-wfhq-q4j2-c37m",  # Fixed in filelock 4.2.1 (Python 3.11+)
+  "GHSA-69hj-f68j-2879",  # Fixed in filelock 4.2.1 (Python 3.11+)
+  "GHSA-8mx5-7m5m-r77g",  # Fixed in filelock 4.2.1 (Python 3.11+)
+  "GHSA-m462-7rxw-wvpg",  # Fixed in filelock 4.2.1 (Python 3.11+)
+  "GHSA-fj95-fr6c-h845",  # Fixed in filelock 4.2.1 (Python 3.11+)
 ]
 
 [tool.deptry]
