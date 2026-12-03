@@ -20,11 +20,11 @@ This release includes, among other things, the following changes:
     * `--install`
     * `--no-install`
     * `--only-install`
-  * A new project-level setting [`auto_install`](https://docs.meltano.com/reference/settings/#auto_install). The value of this determines whether plugins are auto-installed when none of the above options are passed (the default). Set it to `false` to require `--install` to auto-install plugins.
+  * A new project-level setting [`auto_install`](https://docs.meltano.com/reference/settings#auto_install). The value of this determines whether plugins are auto-installed when none of the above options are passed (the default). Set it to `false` to require `--install` to auto-install plugins.
 
   Thanks to [Reuben Frankel](https://github.com/ReubenFrankel/) for their work on this feature!
 
-- A new CLI option [`--refresh-catalog`](https://docs.meltano.com/reference/command-line-interface) and plugin-level extra [`use_cached_catalog`](https://docs.meltano.com/concepts/plugins/#use_cached_catalog-extra). Use this if you need the extractor's catalog to reflect changes that occurred upstream, like often happens with database sources.
+- A new CLI option [`--refresh-catalog`](https://docs.meltano.com/reference/command-line-interface) and plugin-level extra [`use_cached_catalog`](https://docs.meltano.com/concepts/plugins#use_cached_catalog-extra). Use this if you need the extractor's catalog to reflect changes that occurred upstream, like often happens with database sources.
 
   Thanks to [Andy O'Neal](https://github.com/andyoneal/) for contributing this feature!
 

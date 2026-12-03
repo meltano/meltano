@@ -6,21 +6,21 @@ sidebar_position: 5
 ---
 
 Meltano gives you the flexibility to alter data passing through your EL pipelines to do precisely what you need for your use case.
-Although commonly users want to replicate their data in the most raw format, using [ELT vs ETL](https://meltano.com/blog/the-benefits-of-elt-vs-etl-what-you-need-to-know/), there are many use cases that require minor alterations to data on the fly.
+Although commonly users want to replicate their data in the most raw format, using [ELT vs ETL](https://meltano.com/blog/the-benefits-of-elt-vs-etl-what-you-need-to-know), there are many use cases that require minor alterations to data on the fly.
 This is where mappers, also referred to as inline stream maps, shine!
 
-# Features
+## Features
 
 The mapper features can be viewed in 2 categories: stream level or property (record) level.
 Stream level features allow you to modify the stream itself, whereas the property level features allow you to modify contents of the stream.
 
-## Stream Level
+### Stream Level
 
 - Aliasing: streams can be aliased to provide custom naming downstream.
 - Filtering: stream records can be filtered based on any user-defined logic.
 - Duplication: streams can be split or duplicated and then sent as multiple distinct streams to the downstream target.
 
-## Property (Column) Level
+### Property (Column) Level
 
 - Aliasing: properties can be renamed in the resulting stream e.g. altering a column name from `id` -> `customer_id`
 - Transformations: properties can be transformed inline e.g. upper casing, casting types, etc.
@@ -28,24 +28,24 @@ Stream level features allow you to modify the stream itself, whereas the propert
 - Additions: new properties can be created based on inline user-defined expressions.
 - Flatten nested properties: separates large complex properties into multiple distinct fields.
 
-## Out of Scope Features
+### Out of Scope Features
 
 - Mappers do not support aggregation. To aggregate data, first land the data in your destination and then apply aggregations using a [transformation plugin](/guide/transformation) like dbt.
 - Mappers do not support joins between streams. To join data, first land the data and then perform joins using a transformation tool like dbt.
 - Mappers do not support external API lookups. To add external API lookups, you can either (a) land all your data and then joins using a [transformation plugin](/guide/transformation) like dbt, or (b) create a custom mapper plugin with inline lookup logic.
 
-# Use Cases
+## Use Cases
 
 There are lots of use cases for mappers and part of their benefit is allowing you to add custom behavior into your pipelines even when using out of the box connectors.
 Here are a few examples of common use cases for mappers.
 
-## PII hashing or removal
+### PII hashing or removal
 
 Some users have strict requirements to not store any raw PII data in their destination system.
 In this case you can use mappers to either hash the PII data on the fly so it arrives in your destination but not in plain text, or you can simply remove it.
 If you need to remove PII you can consider using selection criteria to avoid replicating it in the first place but mappers give you more precision if needed.
 
-## Altering Tap Behavior
+### Altering Tap Behavior
 
 Sometimes users will install a tap from MeltanoHub and realize that its providing the data they want but maybe not in a custom format they need.
 There are at least 2 options:
@@ -55,13 +55,13 @@ There are at least 2 options:
 
 Using mappers in option 2 allows you to get the behavior that you want without the burden of making code changes and maintaining a custom variant moving forward.
 
-## Renaming Streams
+### Renaming Streams
 
 Mappers let you make stream level alterations like renaming, duplicating, or splitting a stream.
 This can be used to enforce consistent naming conventions for tables in your warehouse or duplicating a stream to add mapper alterations while also preserving the original stream.
 Another example is for reverse ETL use cases where the target usually expects the data to arrive in streams and fields named in a particular way, you can achieve this using mappers.
 
-## Other Uses
+### Other Uses
 
 - Modify primary keys
 - Splitting streams
@@ -70,12 +70,12 @@ Another example is for reverse ETL use cases where the target usually expects th
 - Casing updates
 - Coalescing values
 
-# Running Mappers
+## Running Mappers
 
 There are two ways to use mapper functionality within Meltano.
 You can install a standalone mapper plugin that runs between a tap and a target i.e. `meltano run tap-csv <MAPPER> target-jsonl` or if either your tap or target is based on the Meltano SDK then you can configure the `stream_map_config` settings in the plugin configuration, also referred to as inline stream maps.
 
-## SDK Stream Maps
+### SDK Stream Maps
 
 If either your tap or your target is built on the Meltano SDK then it automatically has the mapper features, or also referred to as inline stream maps, built in.
 This is the easiest way to get mapper functionality into your pipeline by avoiding some of the limitations of standalone mappers (requires installing another plugin, isn't supported by `meltano el`, etc.).
@@ -83,7 +83,7 @@ The limitation is that the mapper functionality is baked into the SDK so if you 
 
 A few example configurations using inline stream maps are:
 
-#### Example
+##### Example
 
 This example shows the SDK based meltanolabs variant of tap-github configured to lowercase all repo names in the issues stream.
 
@@ -99,7 +99,7 @@ This example shows the SDK based meltanolabs variant of tap-github configured to
 
 For more details and examples refer to the [SDK documentation](https://sdk.meltano.com/en/latest/stream_maps.html).
 
-## Standalone Mapper Plugins
+### Standalone Mapper Plugins
 
 The other way of getting mapper functionality is to use a standalone mapper plugin that is inserted between your tap and target to do the translation `meltano run tap-csv <MAPPER> target-jsonl`.
 These can be used even when your your tap and/or target are not SDK based.
@@ -131,7 +131,7 @@ meltano invoke tap-x > output.json
 cat output.json | meltano invoke mapping_name
 ```
 
-#### Example
+##### Example
 
 An example taken from the [meltano-map-transformer](https://github.com/MeltanoLabs/meltano-map-transform/tree/main/examples) repository shows the mapper altering casing of the data.
 Given this input CSV and mapper configurations:
@@ -168,18 +168,18 @@ After running `meltano run tap-csv lower target-sqlite` the result would be:
 
 To see more examples check out the [plugin repo](https://github.com/MeltanoLabs/meltano-map-transform/tree/main/examples).
 
-## FAQs
+### FAQs
 
-### Can I use standalone mapper plugins with the `meltano el` command?
+#### Can I use standalone mapper plugins with the `meltano el` command?
 
 No, currently only `meltano run` and `meltano invoke` support standalone mapper plugins.
 
-### Can I use mapping features with the BATCH message type?
+#### Can I use mapping features with the BATCH message type?
 
 No, BATCH message type does not currently support mapping functionality.
 Follow along with [this discussion](https://github.com/meltano/meltano/discussions/6639#discussioncomment-3417860) where we talk about how stream maps could support BATCH messages.
 
-### When would I use standalone mapper plugins vs SDK based stream maps?
+#### When would I use standalone mapper plugins vs SDK based stream maps?
 
 It's mostly preference but here are some trade offs to consider:
 
@@ -190,6 +190,6 @@ It's mostly preference but here are some trade offs to consider:
   Depending on your use case, for example deleting streams, it might be slightly more efficient to do it in the tap and avoid extracting unneeded data.
 - Mapper plugins aren't supported by `meltano el`
 
-### Do both my tap and target need to support SDK based stream maps?
+#### Do both my tap and target need to support SDK based stream maps?
 
 No, you only need one of your plugins to be SDK based in order to get this functionality.

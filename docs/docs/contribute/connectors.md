@@ -54,11 +54,11 @@ We look at the recent activity on issues and pull requests on the repository to 
 
 **Can a connector’s quality rating change over time, and if so, how often are they updated?**
 
-Yes. We have automated checks to notify us of meaningful changes to the properties of a connector. Please [reach out to us](https://meltano.com/contact/) if you have a question or think a quality rating should change.
+Yes. We have automated checks to notify us of meaningful changes to the properties of a connector. Please [reach out to us](https://meltano.com/contact) if you have a question or think a quality rating should change.
 
 **How can I contribute to improving a connector’s quality rating or help maintain it?**
 
-There are multiple ways to improve a connector's quality. Please [review this page](https://hub.meltano.com/tap-target-maintenance) to learn more about connector maintenance.
+There are multiple ways to improve a connector's quality. Please [review this page](https://hub.meltano.com/tap-target-maintenance/) to learn more about connector maintenance.
 
 **Can I request a connector to be built or improved if it doesn’t meet my needs?**
 

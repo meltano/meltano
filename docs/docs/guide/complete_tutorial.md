@@ -347,7 +347,7 @@ _To learn more about managing the configuration of your plugins, refer to the [C
 :::caution
 
   <p><strong>What if I already have a config file for this extractor?</strong></p>
-  <p>If you've used this Singer tap before without Meltano, you may have a <a href="https://hub.meltano.com/singer/spec#config-files">config file</a>.</p>
+  <p>If you've used this Singer tap before without Meltano, you may have a <a href="https://hub.meltano.com/singer/spec/#config-files">config file</a>.</p>
   <p>If you'd like to use the same configuration with Meltano, you can skip this section and copy and paste the JSON config object into your <a href="/concepts/project#meltano-yml-project-file">`meltano.yml` project file</a> under the <a href="/concepts/project#plugin-configuration">plugin's `config` key</a>:</p>
 
   ```yaml title="meltano.yml"
@@ -387,7 +387,7 @@ You can also optionally use the `list`, `set` and `unset` commands directly to v
 
 :::info
 
-<strong>See <a href="https://hub.meltano.com/extractors/gitlab#private-token">MeltanoHub for details</a> on how to get a GitLab `private_token` for tap-gitlab.</strong>
+<strong>See <a href="https://hub.meltano.com/extractors/tap-gitlab/#private-token">MeltanoHub for details</a> on how to get a GitLab `private_token` for tap-gitlab.</strong>
 
 :::
 
@@ -455,7 +455,7 @@ _To learn more about selecting entities and attributes for extraction, refer to 
 :::info
 
   <p><strong>What if I already have a catalog file for this extractor?</strong></p>
-  <p>If you've used this Singer tap before without Meltano, you may have already generated a <a href="https://hub.meltano.com/singer/spec#catalog-files">catalog file</a>.</p>
+  <p>If you've used this Singer tap before without Meltano, you may have already generated a <a href="https://hub.meltano.com/singer/spec/#catalog-files">catalog file</a>.</p>
   <p>If you'd like for Meltano to use it instead of <a href="/guide/integration#extractor-catalog-generation">generating a catalog</a> based on the entity selection rules you'll be asked to specify below, you can skip this section and either set the <a href="/concepts/plugins#catalog-extra">`catalog` extractor extra</a> or use <a href="/reference/command-line-interface#el">`meltano el`</a>'s`--catalog` option when <a href="#run-a-data-integration-el-pipeline">running the data integration (EL) pipeline</a> later on in this guide.</p>
 :::
 
@@ -468,7 +468,7 @@ _To learn more about selecting entities and attributes for extraction, refer to 
    meltano select tap-gitlab --list --all
    ```
 
-   If this command fails with an error message, it usually means that the Singer tap does not support [catalog discovery mode](https://hub.meltano.com/singer/spec#discovery-mode) and will always extract all supported entities and attributes.
+   If this command fails with an error message, it usually means that the Singer tap does not support [catalog discovery mode](https://hub.meltano.com/singer/spec/#discovery-mode) and will always extract all supported entities and attributes.
 
 1. Assuming the previous command succeeded, select the desired entities and attributes for extraction using [`meltano select`](/reference/command-line-interface#select):
 
@@ -532,7 +532,7 @@ _To learn more about selecting entities and attributes for extraction, refer to 
 
 ### Choose How to Replicate Each Entity
 
-If the data source you'll be pulling data from is a database, such as [PostgreSQL](https://hub.meltano.com/extractors/postgres.html) or [MongoDB](https://hub.meltano.com/extractors/mongodb.html), your extractor will likely require one final setup step: setting a [replication method](/guide/integration#replication-methods) for each [selected entity (table)](#select-entities-and-attributes-to-extract).
+If the data source you'll be pulling data from is a database, such as [PostgreSQL](https://hub.meltano.com/extractors/tap-postgres/) or [MongoDB](https://hub.meltano.com/extractors/tap-mongodb/), your extractor will likely require one final setup step: setting a [replication method](/guide/integration#replication-methods) for each [selected entity (table)](#select-entities-and-attributes-to-extract).
 
 :::info
 
@@ -559,7 +559,7 @@ Most database extractors, on the other hand, support two or more of the followin
 
   _To learn more about replication methods, refer to the [Data Integration (EL) guide](/guide/integration#replication-methods)._
 
-  1. Find out which replication methods (i.e. options for the `replication-method` [stream metadata](https://hub.meltano.com/singer/spec#metadata) key) the extractor supports by checking its documentation or the README in its repository.
+  1. Find out which replication methods (i.e. options for the `replication-method` [stream metadata](https://hub.meltano.com/singer/spec/#metadata) key) the extractor supports by checking its documentation or the README in its repository.
 
   1. Set the desired `replication-method` metadata for each [selected entity](#select-entities-and-attributes-to-extract) using [`meltano config set <plugin>`](/reference/command-line-interface#config) and the extractor's [`metadata` extra](/concepts/plugins#metadata-extra):
 
@@ -610,7 +610,7 @@ Most database extractors, on the other hand, support two or more of the followin
                      replication-method: FULL_TABLE
      ```
 
-  1. Optionally, verify that the [stream metadata](https://hub.meltano.com/singer/spec#metadata) for each table was set correctly in the extractor's [generated catalog file](/guide/integration#extractor-catalog-generation) by dumping it using [`meltano invoke --dump=catalog <plugin>`](/reference/command-line-interface#select):
+  1. Optionally, verify that the [stream metadata](https://hub.meltano.com/singer/spec/#metadata) for each table was set correctly in the extractor's [generated catalog file](/guide/integration#extractor-catalog-generation) by dumping it using [`meltano invoke --dump=catalog <plugin>`](/reference/command-line-interface#select):
 
      ```bash
      meltano invoke --dump=catalog <plugin>
@@ -807,7 +807,7 @@ _To learn more about managing the configuration of your plugins, refer to the [C
 :::caution
 
   <p><strong>What if I already have a config file for this loader?</strong></p>
-  <p>If you've used this Singer target before without Meltano, you may already have a <a href="https://hub.meltano.com/singer/spec#config-files">config file</a>.</p>
+  <p>If you've used this Singer target before without Meltano, you may already have a <a href="https://hub.meltano.com/singer/spec/#config-files">config file</a>.</p>
   <p>If you'd like to use the same configuration with Meltano, you can skip this section and copy and paste the JSON config object into your <a href="/concepts/project#meltano-yml-project-file"><code>meltano.yml</code> project file</a> under the <a href="/concepts/project#plugin-configuration">plugin's <code>config</code> key</a>:</p>
 
   ```yaml title="meltano.yml"
@@ -941,14 +941,14 @@ To override the state and extract all data from the beginning again you can use 
 :::info
 
   <p><strong>What if I already have a state file for this extractor?</strong></p>
-  <p>If you've used this Singer tap before without Meltano, you may already have a <a href="https://hub.meltano.com/singer/spec#state-files">state file</a>.</p>
+  <p>If you've used this Singer tap before without Meltano, you may already have a <a href="https://hub.meltano.com/singer/spec/#state-files">state file</a>.</p>
   <p>If you'd like Meltano to use it instead of <a href="/guide/integration#incremental-replication-state">looking up state based on the State ID</a>, you can either use <a href="/reference/command-line-interface#state"><code>meltano state</code></a> to view and edit the state directly or set the <a href="/concepts/plugins#state-extra"><code>state</code> extractor extra</a>.</p>
   <p>If you'd like to view the state generated by the most recent run, you can use <a href="/reference/command-line-interface#get"><code>meltano state get</code></a></p>
 
-<pre>
+```bash
 # Example
 meltano state get dev:tap-gitlab-to-target-postgres
-</pre>
+```
 
 :::
 
@@ -1145,7 +1145,7 @@ meltano add airflow
 Once your raw data has arrived in your data warehouse, its schema will likely need to be transformed to be more appropriate for analysis.
 
 To help you achieve this, Meltano supports transformation using [`dbt`](https://www.getdbt.com/).
-If you already have an existing dbt project that you'd like to migrate to Meltano, check out the [existing dbt project guide](https://docs.meltano.com/guide/existing-dbt-project) for more details.
+If you already have an existing dbt project that you'd like to migrate to Meltano, check out the [existing dbt project guide](/guide/migrate-an-existing-dbt-project) for more details.
 
 To learn about data transformation, refer to the [Data Transformation (T) guide](/guide/transformation).
 `dbt` plugins are adapter specific so you should install the plugin that matches your warehouse (i.e. Postgres = `dbt-postgres`, Snowflow = `dbt-snowflake`, etc.).
@@ -1250,7 +1250,7 @@ Refer to the [transformers page](https://hub.meltano.com/transformers/) on Melta
 
    After your transform run is complete, you should see a new table named after your model `warehouse.analytics.commits_last_7d` in your target.
 
-   See the [transformer docs](https://hub.meltano.com/transformers/dbt#commands) from other supported dbt commands like `dbt-postgres:test`, `dbt-postgres:seed`, `dbt-postgres:snapshot` and selection criteria like `dbt-postgres:run --models tap_gitlab.*`.
+   See the [transformer docs](https://hub.meltano.com/transformers/dbt/#commands) from other supported dbt commands like `dbt-postgres:test`, `dbt-postgres:seed`, `dbt-postgres:snapshot` and selection criteria like `dbt-postgres:run --models tap_gitlab.*`.
 
 ### Analyze Your Data with Superset
 

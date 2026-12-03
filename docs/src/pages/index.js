@@ -54,7 +54,7 @@ export default function Home() {
   return (
     <Layout
       title={siteConfig.title}
-      description="Description will go into a meta tag in <head />"
+      description="Documentation for Meltano, the open source ELT platform: install Meltano, build and run data pipelines, browse 600+ connectors and manage them in Meltano Cloud."
     >
       <HomepageHeader />
       <main className="mb-10">

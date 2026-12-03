@@ -7,7 +7,7 @@ sidebar_position: 19
 
 ## Logging
 
-A quick way to change the log format of the command line output is [the `--log-format` global option](/reference/settings/#clilog_format). For example:
+A quick way to change the log format of the command line output is [the `--log-format` global option](/reference/settings#clilog_format). For example:
 
 ```bash
 meltano --log-format=json run my-job
@@ -395,7 +395,7 @@ cat meltano.log | jq -c 'select(.string_id == "tap-gitlab" and .stdio == "stderr
 
 ### Exclude plugin stdout logs
 
-When DEBUG level logging is enabled, a plugin's stdout logs can be very verbose. For extractors, these can include the raw [Singer](/reference/glossary/#singer) messages. To exclude them, you can set the `meltano.plugins` logger to the `INFO` level.
+When DEBUG level logging is enabled, a plugin's stdout logs can be very verbose. For extractors, these can include the raw [Singer](/reference/glossary#singer) messages. To exclude them, you can set the `meltano.plugins` logger to the `INFO` level.
 
 ```yaml
 version: 1

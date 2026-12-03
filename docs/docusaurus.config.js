@@ -100,8 +100,8 @@ const config = {
       //   textColor: '#F5F7FA',
       //   isCloseable: true,
       // },
-      // Replace with your project's social card
-      image: 'img/docusaurus-social-card.jpg',
+      image: 'img/meltano-docs-social-card.jpg',
+      metadata: [{property: 'og:type', content: 'website'}],
       navbar: {
         title: '| Docs',
         logo: {

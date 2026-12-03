@@ -2,8 +2,6 @@
 title: Meltano 2.0 Migration Guide
 description: Migrate existing "v1" projects to the latest version of Meltano
 layout: doc
-redirect_from:
-  - /reference/v2-migration/
 sidebar_position: 20
 ---
 
@@ -62,8 +60,8 @@ Manually remove `transform/profile/profiles.yml` to complete clean-up (as adapte
 
 If you have been using Meltano orchestrators to schedule your ELT jobs, we recommend migrating to the new [utilities](https://hub.meltano.com/utilities/):
 
-- [Airflow](https://hub.meltano.com/utilities/airflow)
-- [Dagster](https://hub.meltano.com/utilities/dagster)
+- [Airflow](https://hub.meltano.com/utilities/airflow/)
+- [Dagster](https://hub.meltano.com/utilities/dagster/)
 
 ## Removed
 
