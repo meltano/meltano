@@ -10,6 +10,7 @@ import warnings
 from abc import ABC, abstractmethod
 from collections import ChainMap
 from contextlib import contextmanager
+from types import MappingProxyType
 
 from meltano.core.setting_definition import SettingKind
 from meltano.core.settings_store import SettingValueStore
@@ -29,7 +30,7 @@ else:
     from typing_extensions import override
 
 if t.TYPE_CHECKING:
-    from collections.abc import Iterable
+    from collections.abc import Iterable, Mapping
 
     from meltano.core.project import Project
     from meltano.core.setting_definition import EnvVar, SettingDefinition
@@ -177,8 +178,14 @@ class SettingsService(ABC):
         return flatten(self.meltano_yml_config, "dot")
 
     @property
-    def env(self) -> ChainMap[str, str]:
-        """Environment: `env_override` layered over a live view of `os.environ`."""
+    def env(self) -> Mapping[str, str]:
+        """Environment: `env_override` layered over a live view of `os.environ`.
+
+        Read-only, so writes can't leak into `env_override`.
+        """
+        return MappingProxyType(self._env_chain())
+
+    def _env_chain(self) -> ChainMap[str, str]:
         return ChainMap(self.env_override, os.environ)
 
     def config_with_metadata(
@@ -339,7 +346,7 @@ class SettingsService(ABC):
             "setting": setting_def,
         }
 
-        expandable_env = ChainMap(self.env, self.project.dotenv_env)
+        expandable_env = ChainMap(*self._env_chain().maps, self.project.dotenv_env)
         if setting_def and setting_def.is_extra:
             if non_extras_env is None:
                 non_extras_env = self.as_env(

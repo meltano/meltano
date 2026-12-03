@@ -1201,6 +1201,11 @@ class TestSettingsSnapshot:
         assert subject.get("test") == "from_override"
         assert subject.as_dict()["test"] == "from_override"
 
+    def test_env_is_read_only(self, subject: PluginSettingsService) -> None:
+        with pytest.raises(TypeError):
+            subject.env["MELTANO_TEST_READ_ONLY"] = "1"  # type: ignore[index]  # ty:ignore[invalid-assignment]
+        assert "MELTANO_TEST_READ_ONLY" not in subject.env_override
+
     def test_settings_env_for_extras_computed_once_per_call(
         self,
         subject: PluginSettingsService,
