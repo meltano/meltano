@@ -20,7 +20,6 @@ from meltano.core.settings_service import (
     FeatureFlags,
     SettingsService,
     SettingValueStore,
-    _with_settings_snapshot,
 )
 from meltano.core.settings_store import (
     ConflictingSettingValueException,
@@ -1165,7 +1164,7 @@ class TestPluginSettingsService:
 
 
 class TestSettingsSnapshot:
-    def test_environ_copied_once_per_call(
+    def test_environ_copied_at_most_once_per_call(
         self,
         subject: PluginSettingsService,
         monkeypatch: pytest.MonkeyPatch,
@@ -1180,11 +1179,11 @@ class TestSettingsSnapshot:
 
         monkeypatch.setattr(os._Environ, "__iter__", counting_iter)
         subject.as_dict(extras=True, process=True)
-        assert copies == 1
+        assert copies <= 1
 
         copies = 0
         subject.get("_select")
-        assert copies == 1
+        assert copies <= 1
 
     def test_env_override_wins_over_environ(
         self,
@@ -1202,21 +1201,10 @@ class TestSettingsSnapshot:
         assert subject.get("test") == "from_override"
         assert subject.as_dict()["test"] == "from_override"
 
-    def test_env_merged_once_per_service_per_call(
-        self,
-        subject: PluginSettingsService,
-        monkeypatch: pytest.MonkeyPatch,
-        env_var: t.Callable[[PluginSettingsService, str], str],
-    ) -> None:
-        @_with_settings_snapshot
-        def read_env_twice() -> tuple[dict[str, str], dict[str, str]]:
-            return subject.env, subject.env
-
-        first, second = read_env_twice()
-        assert first is second
-
-        monkeypatch.setitem(subject.env_override, env_var(subject, "test"), "new")
-        assert subject.get("test") == "new"
+    def test_env_is_read_only(self, subject: PluginSettingsService) -> None:
+        with pytest.raises(TypeError):
+            subject.env["MELTANO_TEST_READ_ONLY"] = "1"  # type: ignore[index]  # ty:ignore[invalid-assignment]
+        assert "MELTANO_TEST_READ_ONLY" not in subject.env_override
 
     def test_settings_env_for_extras_computed_once_per_call(
         self,
@@ -1237,38 +1225,6 @@ class TestSettingsSnapshot:
         subject.as_dict(extras=True, process=True)
         assert calls
         assert len(calls) == len(set(calls))
-
-    def test_settings_env_for_extras_keyed_by_service_and_redacted(
-        self,
-        inherited_tap: ProjectPlugin,
-        plugin_settings_service_factory: PluginSettingsServiceFactory,
-        monkeypatch: pytest.MonkeyPatch,
-    ) -> None:
-        assert inherited_tap.parent is not None
-        monkeypatch.setitem(inherited_tap.parent.config, "test", "from_parent")
-        monkeypatch.setitem(inherited_tap.config, "test", "from_child")
-        monkeypatch.setitem(inherited_tap.config, "secure", "s3cret")
-        child = plugin_settings_service_factory(inherited_tap)
-        parent = child.inherited_settings_service
-        assert parent is not None
-        cases = [
-            (svc, redacted) for svc in (child, parent) for redacted in (False, True)
-        ]
-
-        @_with_settings_snapshot
-        def resolve_in_one_snapshot() -> list[dict[str, str]]:
-            return [
-                svc._settings_env_for_extras(
-                    redacted=redacted,
-                    source=SettingValueStore.AUTO,
-                    source_manager=None,
-                )
-                for svc, redacted in cases
-            ]
-
-        assert resolve_in_one_snapshot() == [
-            svc.as_env(extras=False, redacted=redacted) for svc, redacted in cases
-        ]
 
 
 def _plugin_named(plugins: t.Iterable[ProjectPlugin], name: str) -> ProjectPlugin:

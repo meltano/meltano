@@ -3,7 +3,6 @@
 from __future__ import annotations
 
 import enum
-import functools
 import os
 import sys
 import typing as t
@@ -11,8 +10,7 @@ import warnings
 from abc import ABC, abstractmethod
 from collections import ChainMap
 from contextlib import contextmanager
-from contextvars import ContextVar
-from dataclasses import dataclass, field
+from types import MappingProxyType
 
 from meltano.core.setting_definition import SettingKind
 from meltano.core.settings_store import SettingValueStore
@@ -32,7 +30,7 @@ else:
     from typing_extensions import override
 
 if t.TYPE_CHECKING:
-    from collections.abc import Callable, Iterable
+    from collections.abc import Iterable, Mapping
 
     from meltano.core.project import Project
     from meltano.core.setting_definition import EnvVar, SettingDefinition
@@ -84,48 +82,6 @@ class FeatureNotAllowedException(Exception):
             string representation of the error
         """
         return f"{self.feature} not enabled."
-
-
-@dataclass
-class _SettingsSnapshot:
-    """Inputs frozen for one top-level settings call, and values derived from them."""
-
-    environ: dict[str, str]
-    env: dict[SettingsService, dict[str, str]] = field(default_factory=dict)
-    settings_env_for_extras: dict[tuple, dict[str, str]] = field(
-        default_factory=dict,
-    )
-
-
-_active_snapshot: ContextVar[_SettingsSnapshot | None] = ContextVar(
-    "meltano_settings_snapshot",
-    default=None,
-)
-
-_Params = t.ParamSpec("_Params")
-_Return = t.TypeVar("_Return")
-
-
-def _with_settings_snapshot(
-    func: Callable[_Params, _Return],
-) -> Callable[_Params, _Return]:
-    """Run `func` with a settings snapshot, taking one if none is active.
-
-    The top-level call snapshots `os.environ`, and nested calls reuse it.
-    """
-
-    @functools.wraps(func)
-    def wrapper(*args: _Params.args, **kwargs: _Params.kwargs) -> _Return:
-        if _active_snapshot.get() is not None:
-            return func(*args, **kwargs)
-
-        token = _active_snapshot.set(_SettingsSnapshot(environ=dict(os.environ)))
-        try:
-            return func(*args, **kwargs)
-        finally:
-            _active_snapshot.reset(token)
-
-    return wrapper
 
 
 class SettingsService(ABC):
@@ -222,20 +178,16 @@ class SettingsService(ABC):
         return flatten(self.meltano_yml_config, "dot")
 
     @property
-    def env(self) -> dict[str, str]:
-        """Environment as a dict.
+    def env(self) -> Mapping[str, str]:
+        """Environment: `env_override` layered over a live view of `os.environ`.
 
-        During a settings call, it is built once per service from the call's
-        snapshot of `os.environ`, and every read returns that same dict.
+        Read-only, so writes can't leak into `env_override`.
         """
-        snapshot = _active_snapshot.get()
-        if snapshot is None:
-            return {**os.environ, **self.env_override}
-        if self not in snapshot.env:
-            snapshot.env[self] = {**snapshot.environ, **self.env_override}
-        return snapshot.env[self]
+        return MappingProxyType(self._env_chain())
 
-    @_with_settings_snapshot
+    def _env_chain(self) -> ChainMap[str, str]:
+        return ChainMap(self.env_override, os.environ)
+
     def config_with_metadata(
         self,
         *,
@@ -265,15 +217,26 @@ class SettingsService(ABC):
             source_manager = source.manager(self, bulk=True, **kwargs)
 
         config = {}
+        non_extras_env: dict[str, str] | None = None
         for setting_def in self.definitions(extras=extras):
             if prefix and not setting_def.name.startswith(prefix):
                 continue
+
+            # Every extra expands against the same non-extra settings: build once
+            if setting_def.is_extra and non_extras_env is None:
+                non_extras_env = self.as_env(
+                    extras=False,
+                    redacted=kwargs.get("redacted", False),
+                    source=source,
+                    source_manager=source_manager,
+                )
 
             value, metadata = self.get_with_metadata(
                 setting_def.name,
                 setting_def=setting_def,
                 source=source,
                 source_manager=source_manager,
+                non_extras_env=non_extras_env,
                 **kwargs,
             )
 
@@ -342,7 +305,6 @@ class SettingsService(ABC):
 
         return env
 
-    @_with_settings_snapshot
     def get_with_metadata(
         self,
         name: str,
@@ -353,6 +315,7 @@ class SettingsService(ABC):
         setting_def: SettingDefinition | None = None,
         expand_env_vars: bool = True,
         redacted_value: str = REDACTED_VALUE,
+        non_extras_env: dict[str, str] | None = None,
         **kwargs: t.Any,
     ) -> tuple[t.Any, dict[str, t.Any]]:
         """Get a setting with associated metadata.
@@ -365,6 +328,8 @@ class SettingsService(ABC):
             setting_def: get this `SettingDefinition` instead of name
             expand_env_vars: Whether to expand nested environment variables
             redacted_value: the value to use when redacting the setting
+            non_extras_env: non-extra settings as env vars, for expanding extras;
+                computed when needed if not given
             **kwargs: additional keyword args to pass during
                 `SettingsStoreManager` instantiation
 
@@ -381,15 +346,16 @@ class SettingsService(ABC):
             "setting": setting_def,
         }
 
-        expandable_env = ChainMap(self.env, self.project.dotenv_env)
+        expandable_env = ChainMap(*self._env_chain().maps, self.project.dotenv_env)
         if setting_def and setting_def.is_extra:
-            expandable_env = expandable_env.new_child(
-                self._settings_env_for_extras(
+            if non_extras_env is None:
+                non_extras_env = self.as_env(
+                    extras=False,
                     redacted=redacted,
                     source=source,
                     source_manager=source_manager,
-                ),
-            )
+                )
+            expandable_env = expandable_env.new_child(non_extras_env)
 
         manager = source_manager or source.manager(self, **kwargs)
         value, get_metadata = manager.get(name, setting_def=setting_def)
@@ -473,31 +439,6 @@ class SettingsService(ABC):
             )
 
         return value, metadata
-
-    @_with_settings_snapshot
-    def _settings_env_for_extras(
-        self,
-        *,
-        redacted: bool,
-        source: SettingValueStore,
-        source_manager: SettingsStoreManager | None,
-    ) -> dict[str, str]:
-        """Return non-extra settings as env vars, so extras can reference them.
-
-        Kept in the snapshot: computing it resolves every non-extra setting, and
-        every extra needs it.
-        """
-        snapshot = t.cast("_SettingsSnapshot", _active_snapshot.get())
-        cache = snapshot.settings_env_for_extras
-        key = (self, redacted, source, source_manager)
-        if key not in cache:
-            cache[key] = self.as_env(
-                extras=False,
-                redacted=redacted,
-                source=source,
-                source_manager=source_manager,
-            )
-        return cache[key]
 
     def get_with_source(self, *args: t.Any, **kwargs: t.Any) -> tuple[t.Any, t.Any]:
         """Get a setting value along with its source.

@@ -11,6 +11,44 @@ ignore:
   - fix-state: wont-fix
   - fix-state: unknown
 
+  # Python advisories accepted in `[tool.uv.audit]` in pyproject.toml: keep the two lists in sync.
+  # All are in filelock 4.1.0, which the Python 3.10 images get because filelock >=4.2.1 requires Python 3.11+.
+  # `include-aliases` also matches each advisory under its CVE ID.
+  - vulnerability: GHSA-9vhv-jxww-xfm5
+    include-aliases: true
+  - vulnerability: GHSA-2g95-wg33-c5x2
+    include-aliases: true
+  - vulnerability: GHSA-567q-5qvw-pf92
+    include-aliases: true
+  - vulnerability: GHSA-jqc4-5cvw-7w85
+    include-aliases: true
+  - vulnerability: GHSA-v4x8-3wr5-3wq8
+    include-aliases: true
+  - vulnerability: GHSA-crv4-6mhj-j5jh
+    include-aliases: true
+  - vulnerability: GHSA-rfpc-qcw5-3pc4
+    include-aliases: true
+  - vulnerability: GHSA-9c4x-gm8v-wgc4
+    include-aliases: true
+  - vulnerability: GHSA-fq56-3cx3-fjxp
+    include-aliases: true
+  - vulnerability: GHSA-cwqr-hh33-gh44
+    include-aliases: true
+  - vulnerability: GHSA-9j6q-wvj5-jgjg
+    include-aliases: true
+  - vulnerability: GHSA-6627-m3xw-93mp
+    include-aliases: true
+  - vulnerability: GHSA-wfhq-q4j2-c37m
+    include-aliases: true
+  - vulnerability: GHSA-69hj-f68j-2879
+    include-aliases: true
+  - vulnerability: GHSA-8mx5-7m5m-r77g
+    include-aliases: true
+  - vulnerability: GHSA-m462-7rxw-wvpg
+    include-aliases: true
+  - vulnerability: GHSA-fj95-fr6c-h845
+    include-aliases: true
+
   # Ignore OS-level packages from the base Debian image
   # These are outside our control and should be addressed by updating the base image
   - package:
