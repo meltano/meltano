@@ -7,6 +7,7 @@ from meltano.core.utils import (
     expand_env_vars,
     flatten,
     has_unescaped_dot,
+    human_size,
     makedirs,
     nest,
     nest_object,
@@ -494,3 +495,9 @@ def test_uuidv7_time_ordering() -> None:
     # Convert to strings and verify they are in ascending order
     uuid_strings = [str(u) for u in uuids]
     assert uuid_strings == sorted(uuid_strings)
+
+
+def test_human_size_zero() -> None:
+    assert human_size(0) == "0 bytes"
+    assert human_size(1) == "1 bytes"
+    assert human_size(1024) == "1.0KiB"

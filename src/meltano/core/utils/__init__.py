@@ -802,6 +802,9 @@ def human_size(num, suffix="B") -> str:  # noqa: ANN001
     Returns:
         File size in human-readable format
     """
+    if num == 0:
+        return "0 bytes"
+
     magnitude = math.floor(math.log(num, 1024))
     val = num / math.pow(1024, magnitude)
 
