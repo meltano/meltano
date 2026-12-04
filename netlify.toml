@@ -410,10 +410,9 @@
   status = 301
 
 [[redirects]]
-  from = "*/getting-started/installation"
-  to = "https://docs.meltano.com/meltano-open/meltano-at-a-glance"
+  from = "/getting-started/installation"
+  to = "/meltano-open/installation"
   status = 301
-  force = true
 
 [[redirects]]
   from = "/getting-started/matatika-cloud"
@@ -440,34 +439,19 @@
   force = true
 
 [[redirects]]
-  from = "*/getting-started/cloud-overview"
+  from = "/getting-started/cloud-overview"
   to = "/meltano-cloud/cloud-overview"
   status = 301
-  force = true
 
 [[redirects]]
-  from = "*/getting-started/cloud-quickstart"
+  from = "/getting-started/cloud-quickstart"
   to = "/meltano-cloud/cloud-overview"
   status = 301
-  force = true
 
 [[redirects]]
-  from = "*/getting-started/meltano-at-a-glance"
-  to = "/meltano-cloud/cloud-quickstart"
+  from = "/getting-started/meltano-at-a-glance"
+  to = "/meltano-open/meltano-at-a-glance"
   status = 301
-  force = true
-
-[[redirects]]
-  from = "*/getting-started/cloud-quickstart"
-  to = "https://docs.meltano.com/meltano-open/meltano-at-a-glance"
-  status = 301
-  force = true
-
-[[redirects]]
-  from = "*/getting-started/installation"
-  to = "https://docs.meltano.com/guide/installation-guide"
-  status = 301
-  force = true
 
 [[redirects]]
   from = "/snowflake-developer-guides/*"
@@ -475,41 +459,30 @@
   status = 301
 
 [[redirects]]
-  from = "*/overview"
+  from = "/overview"
   to = "/meltano-cloud/cloud-overview"
   status = 301
-  force = true
 
 
 [[redirects]]
-  from = "*/glossary"
+  from = "/glossary"
   to = "/reference/glossary"
   status = 301
-  force = true
 
 [[redirects]]
-  from = "*/security"
+  from = "/security"
   to = "/meltano-cloud/profile-security"
   status = 301
-  force = true
 
 [[redirects]]
-  from = "*/getting-started/community-edition"
+  from = "/library"
   to = "/getting-started/which-meltano"
   status = 301
-  force = true
 
 [[redirects]]
-  from = "*/library"
-  to = "/getting-started/which-meltano"
-  status = 301
-  force = true
-
-[[redirects]]
-  from = "*/instant-insights/*"
+  from = "/instant-insights/*"
   to = "/connectors"
   status = 301
-  force = true
 
 [[redirects]]
   from = "/dataml/*"
@@ -522,16 +495,14 @@
   status = 301
 
 [[redirects]]
-  from = "*/developers"
+  from = "/developers"
   to = "/getting-started/which-meltano"
   status = 301
-  force = true
 
 [[redirects]]
-  from = "*/human"
+  from = "/human"
   to = "/getting-started/which-meltano"
   status = 301
-  force = true
 
 [[redirects]]
   from = "/changelog/cloud"
@@ -570,6 +541,58 @@
   to = "/meltano-ai/meltano-mcp"
   status = 301
   force = true
+
+# --- Legacy docs URLs (previously Jekyll redirect_from frontmatter) ---
+
+[[redirects]]
+  from = "/guide/existing-dbt-project"
+  to = "/guide/migrate-an-existing-dbt-project"
+  status = 301
+
+[[redirects]]
+  from = "/getting-started/part4"
+  to = "/guide/mappers"
+  status = 301
+
+[[redirects]]
+  from = "/guide/installation"
+  to = "/meltano-open/installation"
+  status = 301
+
+[[redirects]]
+  from = "/getting-started"
+  to = "/guide/complete_tutorial"
+  status = 301
+
+[[redirects]]
+  from = "/the-project/community"
+  to = "/contribute"
+  status = 301
+
+[[redirects]]
+  from = "/the-project/responsible-disclosure"
+  to = "/contribute/responsible-disclosure"
+  status = 301
+
+[[redirects]]
+  from = "/reference/ui"
+  to = "/guide/troubleshooting"
+  status = 301
+
+[[redirects]]
+  from = "/guide/ui"
+  to = "/guide/troubleshooting"
+  status = 301
+
+[[redirects]]
+  from = "/reference/v2-migration"
+  to = "/guide/v2-migration"
+  status = 301
+
+[[redirects]]
+  from = "/markdown-page"
+  to = "/"
+  status = 301
 
 # --- Search engine indexing ---
 #

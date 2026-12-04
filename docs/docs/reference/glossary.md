@@ -19,11 +19,11 @@ DAG means Directed Acyclic Graph. Within data workflows, any sequence of tasks c
 
 ## [DataOps](#dag)
 
-DataOps brings the benefits of DevOps best practices to the data lifecycle. [Learn more...](https://meltano.com/dataops/)
+DataOps brings the benefits of DevOps best practices to the data lifecycle. [Learn more...](https://meltano.com/product)
 
 ## [ELT](#elt)
 
-ELT means Extract, Load, Transform. It is a method of data replication and transformation used to perform data integration at any scale. The purpose of ELT is to extract specific data, such as customer information or billing records, from its source, and deliver it to its end point in the fastest, most reliable way possible. [Learn more...](https://meltano.com/meltano-elt/)
+ELT means Extract, Load, Transform. It is a method of data replication and transformation used to perform data integration at any scale. The purpose of ELT is to extract specific data, such as customer information or billing records, from its source, and deliver it to its end point in the fastest, most reliable way possible. [Learn more...](https://meltano.com/)
 
 ## [.env File](#env)
 
@@ -51,7 +51,7 @@ A virtual environment is a Python environment such that the Python interpreter, 
 
 ## [Singer](#singer)
 
-An open source specification for sending and receiving data. Unlike other similar standards, the Singer specification handles incremental use cases and is optimized for data replication use cases like the ones in ELT and data engineering workloads. [Learn more...](https://hub.meltano.com/singer/spec)
+An open source specification for sending and receiving data. Unlike other similar standards, the Singer specification handles incremental use cases and is optimized for data replication use cases like the ones in ELT and data engineering workloads. [Learn more...](https://hub.meltano.com/singer/spec/)
 
 ## [State](#state)
 
@@ -59,7 +59,7 @@ In Singer extract-load pipelines, the word 'state' is used to refer to progress 
 
 ## [Streams](#streams)
 
-In the Singer ecosystem, a stream typically represents a table, API endpoint, or discrete set of data. [Learn more...](https://hub.meltano.com/singer/spec)
+In the Singer ecosystem, a stream typically represents a table, API endpoint, or discrete set of data. [Learn more...](https://hub.meltano.com/singer/spec/)
 
 ## [Stream Map](#streammap)
 

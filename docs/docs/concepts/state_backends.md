@@ -91,7 +91,7 @@ Meltano will try the `DefaultAzureCredential` approach first, before falling bac
 
 #### Using `DefaultAzureCredential`
 
-To use the `DefaultAzureCredential` approach, you will need to provide the storage account URL in the [`state_backend.azure.storage_account_url`](/reference/settings/#state_backendazurestorage_account_url) setting.
+To use the `DefaultAzureCredential` approach, you will need to provide the storage account URL in the [`state_backend.azure.storage_account_url`](/reference/settings#state_backendazurestorage_account_url) setting.
 
 The order in which the `DefaultAzureCredential` attempts to resolve authentication is described [in the Azure SDK documentation](https://learn.microsoft.com/en-gb/dotnet/azure/sdk/authentication/credential-chains?tabs=dac#defaultazurecredential-overview).
 If you intend to use a `ManagedIdentity` for an Azure Host or similar, then you will also need to provide your identity client ID under the `AZURE_CLIENT_ID` environment variable.
@@ -109,7 +109,7 @@ A benefit of this approach is that you do not need to enable shared key access t
 
 #### Using an Azure connection string
 
-You can provide a [connection string](https://learn.microsoft.com/en-us/azure/storage/common/storage-configure-connection-string) to Meltano via the [`state_backend.azure.connection_string`](/reference/settings/#state_backendazureconnection_string) setting.
+You can provide a [connection string](https://learn.microsoft.com/en-us/azure/storage/common/storage-configure-connection-string) to Meltano via the [`state_backend.azure.connection_string`](/reference/settings#state_backendazureconnection_string) setting.
 If no `state_backend.azure.connection_string` setting is configured, Meltano will use the value of the `AZURE_STORAGE_CONNECTION_STRING` environment variable.
 If the connection string is not provided via either of these methods, Meltano will not be able to authenticate to Azure and any state operations will fail.
 
@@ -177,7 +177,7 @@ To authenticate to GCS, you can provide service account credentials in one of th
 
 #### Using a JSON credentials string
 
-You can provide service account credentials directly as a JSON string via the [`state_backend.gcs.application_credentials_json`](/reference/settings/#state_backendgcsapplication_credentials_json) setting. This is the most production-friendly approach, especially in containerized environments.
+You can provide service account credentials directly as a JSON string via the [`state_backend.gcs.application_credentials_json`](/reference/settings#state_backendgcsapplication_credentials_json) setting. This is the most production-friendly approach, especially in containerized environments.
 
 ```yaml
 state_backend:
@@ -200,7 +200,7 @@ state_backend:
 
 #### Using a credentials file path
 
-You can provide a path to a [service account credentials file](https://cloud.google.com/iam/docs/creating-managing-service-account-keys) via the [`state_backend.gcs.application_credentials_path`](/reference/settings/#state_backendgcsapplication_credentials_path) setting.
+You can provide a path to a [service account credentials file](https://cloud.google.com/iam/docs/creating-managing-service-account-keys) via the [`state_backend.gcs.application_credentials_path`](/reference/settings#state_backendgcsapplication_credentials_path) setting.
 
 ```yaml
 state_backend:

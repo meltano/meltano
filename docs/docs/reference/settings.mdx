@@ -128,7 +128,6 @@ If you'd like to send the tracking data to a different Snowplow account than the
 the collector endpoints can be configured using the [`snowplow.collector_endpoints` setting](#snowplowcollector_endpoints).
 
 See more about our [anonymization standards](#anonymization-standards) and [anonymous usage stats Q&A](#anonymous-usage-stats-qa) below for more details.
-Also refer to the Meltano data team handbook page for our ["Philosophy of Telemetry"](https://handbook.meltano.com/data-team/telemetry#philosophy-of-telemetry).
 
 With all that said, if you'd still prefer to use Meltano _without_ sending the maintainers this kind of data, you're able to disable tracking entirely using one of these methods:
 
@@ -277,7 +276,7 @@ that takes the shape of a SQLite database stored inside the [`.meltano` director
 You can choose to use a different system database backend or configuration using the `--database-uri`
 option of [`meltano` subcommands](/reference/command-line-interface), or the `MELTANO_DATABASE_URI` environment variable.
 
-The database URI should be a valid [SQLAlchemy database URL](https://docs.sqlalchemy.org/en/20/core/engines.html#database-urls), and can be used to connect to [a variety of database backends](/concepts/project/#support-for-other-database-types).
+The database URI should be a valid [SQLAlchemy database URL](https://docs.sqlalchemy.org/en/20/core/engines.html#database-urls), and can be used to connect to [a variety of database backends](/concepts/project#support-for-other-database-types).
 
 :::caution
 Because internal database migrations make of use of the <code>ALTER TABLE table RENAME COLUMN oldname TO newname</code> syntax starting with Meltano <code>v2.2.0</code>, the minimum required SQLite version is now <a href="https://sqlite.org/releaselog/3_25_1.html"><code>3.25.1</code></a>.
@@ -350,7 +349,7 @@ When using PostgreSQL as your system database, the database user must have suffi
 - **PostgreSQL 13 or higher** is recommended
 
 ##### Installation with PostgreSQL Support
-See the guide for how to install [optional components](/guide/advanced-topics/#installing-optional-components).
+See the guide for how to install [optional components](/guide/advanced-topics#installing-optional-components).
 
 ##### Required Database Privileges
 
@@ -855,7 +854,7 @@ These settings can be used to modify the behavior of [`meltano el`](/reference/c
 - Default: `104857600` (100MiB in bytes)
 
 Size (in bytes) of the buffer between extractor and loader (Singer tap and target) that stores
-[messages](https://hub.meltano.com/singer/spec#messages)
+[messages](https://hub.meltano.com/singer/spec/#messages)
 output by the extractor while they are waiting to be processed by the loader.
 
 When an extractor generates messages (records) faster than the loader can process them, the buffer may fill up completely,
