@@ -145,6 +145,7 @@ class SingerTap(SingerPlugin):
         SettingDefinition(name="_state"),
         SettingDefinition(name="_load_schema", value="$MELTANO_EXTRACTOR_NAMESPACE"),
         SettingDefinition(name="_select", kind=SettingKind.ARRAY, value=["*.*"]),
+        SettingDefinition(name="_select_extend", kind=SettingKind.ARRAY, value=[]),
         SettingDefinition(
             name="_metadata",
             aliases=["metadata"],

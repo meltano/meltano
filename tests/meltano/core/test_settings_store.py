@@ -11,7 +11,7 @@ import pytest
 from meltano.core.environment import Environment
 from meltano.core.project import Project
 from meltano.core.project_settings_service import ProjectSettingsService
-from meltano.core.setting_definition import SettingDefinition
+from meltano.core.setting_definition import SettingDefinition, SettingKind
 from meltano.core.settings_service import SettingsService
 from meltano.core.settings_store import (
     AutoStoreManager,
@@ -22,6 +22,7 @@ from meltano.core.settings_store import (
     MeltanoYmlStoreManager,
     SettingValueStore,
     StoreNotSupportedError,
+    _as_list,
 )
 
 if t.TYPE_CHECKING:
@@ -708,3 +709,22 @@ class TestDotEnvStoreManager:
             match="This Meltano project is deployed as read-only",
         ):
             manager.reset()
+
+
+class TestAsList:
+    def test_none(self) -> None:
+        assert _as_list(None, None) == []
+
+    def test_without_setting_definition(self) -> None:
+        assert _as_list("collection1.*", None) == ["collection1.*"]
+
+    def test_unexpanded_environment_variable(self) -> None:
+        setting_def = SettingDefinition(name="select", kind=SettingKind.ARRAY)
+
+        assert _as_list("$SELECT", setting_def) == ["$SELECT"]
+
+    def test_invalid_value_without_environment_variable(self) -> None:
+        setting_def = SettingDefinition(name="select", kind=SettingKind.ARRAY)
+
+        with pytest.raises(ValueError, match="Failed to parse JSON array"):
+            _as_list("not-json", setting_def)
