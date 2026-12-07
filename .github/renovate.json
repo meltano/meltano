@@ -2,5 +2,18 @@
   "$schema": "https://docs.renovatebot.com/renovate-schema.json",
   "extends": [
     "meltano/.github//renovate/base.json"
+  ],
+  "packageRules": [
+    {
+      "description": "Keep the lower bound of the ranges that users install, so installs that pin an older version still resolve",
+      "matchManagers": [
+        "pep621"
+      ],
+      "matchDepTypes": [
+        "project.dependencies",
+        "project.optional-dependencies"
+      ],
+      "rangeStrategy": "widen"
+    }
   ]
 }
