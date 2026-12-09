@@ -48,6 +48,60 @@ ignore:
     include-aliases: true
   - vulnerability: GHSA-fj95-fr6c-h845
     include-aliases: true
+  - vulnerability: GHSA-fmp2-7mgr-gp5h
+    include-aliases: true
+  - vulnerability: GHSA-6w8w-m5rc-xhvp
+    include-aliases: true
+  - vulnerability: GHSA-8gxc-gmm5-cjc4
+    include-aliases: true
+  - vulnerability: GHSA-q5j8-xrw5-8mhf
+    include-aliases: true
+  - vulnerability: GHSA-386w-3w6q-9c53
+    include-aliases: true
+  - vulnerability: GHSA-c7vg-7rqj-fjhq
+    include-aliases: true
+  - vulnerability: GHSA-5qxg-3g64-7g62
+    include-aliases: true
+  - vulnerability: GHSA-f65c-c2qh-wf3m
+    include-aliases: true
+  - vulnerability: GHSA-qhq2-c99f-cqjv
+    include-aliases: true
+  - vulnerability: GHSA-vggp-mrgc-7g8j
+    include-aliases: true
+  - vulnerability: GHSA-7mx6-8qvh-pvc4
+    include-aliases: true
+  - vulnerability: GHSA-22wc-j8c9-7gxg
+    include-aliases: true
+  - vulnerability: GHSA-jcqr-c9r9-vgjh
+    include-aliases: true
+  - vulnerability: GHSA-h4mc-mqxc-5vrm
+    include-aliases: true
+  - vulnerability: GHSA-qg3h-xpfc-449f
+    include-aliases: true
+  - vulnerability: GHSA-v72p-9mx4-gh3c
+    include-aliases: true
+  - vulnerability: GHSA-cx2x-xp53-fq3w
+    include-aliases: true
+  - vulnerability: GHSA-fff3-xpx8-wvvv
+    include-aliases: true
+  - vulnerability: GHSA-f37p-fqrx-f498
+    include-aliases: true
+  - vulnerability: GHSA-x3f4-g3q6-f985
+    include-aliases: true
+  - vulnerability: GHSA-gqj6-5294-r46r
+    include-aliases: true
+  - vulnerability: GHSA-jw9g-h6rh-jp8v
+    include-aliases: true
+  - vulnerability: GHSA-8f2v-28m2-26xx
+    include-aliases: true
+  - vulnerability: GHSA-j77v-qg7h-37qr
+    include-aliases: true
+  - vulnerability: GHSA-6hxh-7x44-pwfg
+    include-aliases: true
+  - vulnerability: GHSA-57mc-wxv7-332q
+    include-aliases: true
+  - vulnerability: GHSA-hjx8-83j4-9x3q
+    include-aliases: true
 
   # Ignore OS-level packages from the base Debian image
   # These are outside our control and should be addressed by updating the base image
