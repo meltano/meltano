@@ -458,6 +458,21 @@ Meltano keeps track of the settings a plugin supports using [`settings` metadata
 If you've added a [discoverable plugin](/concepts/plugins#discoverable-plugins) to your project, this metadata will already be known to Meltano.
 If we're dealing with a [custom plugin](/concepts/plugins#custom-plugins) instead, you will have been asked to provide the names of the supported configuration options yourself.
 
+An environment variable supplies a value for a setting that Meltano already knows about; it does not declare a new plugin setting.
+To configure a custom plugin exclusively from the environment, declare the setting without a value under the plugin's `settings` key:
+
+```yaml
+plugins:
+  extractors:
+  - name: tap-example
+    namespace: tap_example
+    settings:
+    - name: start_date
+      kind: string
+```
+
+Set `TAP_EXAMPLE_START_DATE` in the environment, and use `meltano config list tap-example` to confirm the variable name.
+
 If a plugin supports a setting that is not yet known to Meltano (because it may have been added after the `settings` metadata was specified, for example),
 you do not need to modify the `settings` metadata to be able to use it.
 
