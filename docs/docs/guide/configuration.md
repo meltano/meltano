@@ -473,6 +473,9 @@ plugins:
 
 Set `TAP_EXAMPLE_START_DATE` in the environment, and use `meltano config list tap-example` to confirm the variable name.
 
+For settings that hold secrets, such as API tokens, add `sensitive: true` to the setting definition.
+By default, `meltano config list` redacts sensitive values but displays other current values, including values supplied through environment variables.
+
 If a plugin supports a setting that is not yet known to Meltano (because it may have been added after the `settings` metadata was specified, for example),
 you do not need to modify the `settings` metadata to be able to use it.
 
