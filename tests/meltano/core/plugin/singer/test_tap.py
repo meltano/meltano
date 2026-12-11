@@ -241,6 +241,55 @@ class TestSingerTap:
         elt_context.full_refresh = True
         await assert_state(None)
 
+    @pytest.mark.asyncio
+    async def test_look_up_state_hook_warns_without_state_capability(
+        self,
+        subject: SingerTap,
+        session,
+        plugin_invoker_factory,
+        elt_context_builder,
+    ) -> None:
+        no_state = frozenset({"catalog", "discover"})
+        message = "does not advertise the `state` capability"
+
+        # Inside a pipeline the missing capability is worth a warning
+        elt_context = (
+            elt_context_builder.with_session(session)
+            .with_extractor(subject.name)
+            .with_job(Job(job_name="pytest_test_runner"))
+            .context()
+        )
+        invoker = plugin_invoker_factory(subject, context=elt_context)
+        with (
+            mock.patch.object(
+                type(invoker),
+                "capabilities",
+                new_callable=mock.PropertyMock,
+                return_value=no_state,
+            ),
+            structlog.testing.capture_logs() as logs,
+        ):
+            await subject.look_up_state_hook(invoker)
+
+        warnings = [log for log in logs if message in log["event"]]
+        assert len(warnings) == 1
+        assert warnings[0]["log_level"] == "warning"
+
+        # Outside a pipeline (e.g. `meltano invoke`) state isn't used, so stay quiet
+        invoker = plugin_invoker_factory(subject)
+        with (
+            mock.patch.object(
+                type(invoker),
+                "capabilities",
+                new_callable=mock.PropertyMock,
+                return_value=no_state,
+            ),
+            structlog.testing.capture_logs() as logs,
+        ):
+            await subject.look_up_state_hook(invoker)
+
+        assert not [log for log in logs if message in log["event"]]
+
     @pytest.mark.order(1)
     @pytest.mark.asyncio
     async def test_discover_catalog(
