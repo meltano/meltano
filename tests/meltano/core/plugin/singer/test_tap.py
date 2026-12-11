@@ -31,6 +31,7 @@ if t.TYPE_CHECKING:
 
     from sqlalchemy.orm import Session
 
+    from meltano.core.elt_context import ELTContextBuilder
     from meltano.core.plugin.project_plugin import ProjectPlugin
     from meltano.core.plugin.singer.catalog import CatalogDict, MetadataRule, SchemaRule
     from meltano.core.plugin_invoker import PluginInvoker
@@ -245,9 +246,9 @@ class TestSingerTap:
     async def test_look_up_state_hook_warns_without_state_capability(
         self,
         subject: SingerTap,
-        session,
-        plugin_invoker_factory,
-        elt_context_builder,
+        session: Session,
+        plugin_invoker_factory: Callable[..., PluginInvoker],
+        elt_context_builder: ELTContextBuilder,
     ) -> None:
         no_state = frozenset({"catalog", "discover"})
         message = "does not advertise the `state` capability"
@@ -283,6 +284,12 @@ class TestSingerTap:
                 "capabilities",
                 new_callable=mock.PropertyMock,
                 return_value=no_state,
+            ),
+            mock.patch.object(
+                type(invoker),
+                "context",
+                new_callable=mock.PropertyMock,
+                return_value=object(),
             ),
             structlog.testing.capture_logs() as logs,
         ):
