@@ -561,7 +561,7 @@
 
 [[redirects]]
   from = "/getting-started"
-  to = "/guide/complete_tutorial"
+  to = "/getting-started/which-meltano"
   status = 301
 
 [[redirects]]
