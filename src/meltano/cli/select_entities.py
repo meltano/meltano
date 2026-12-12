@@ -179,17 +179,25 @@ def update(
 ) -> None:
     """Update select pattern for a specific extractor."""
     select_service = SelectService(project, extractor)
-    pattern = f"{streams_filter}.{properties_filter}"
-    opposite = pattern if exclude else f"!{pattern}"
-    shadowed = (
-        not remove
-        and properties_filter == "*"
-        and opposite in select_service.current_select
-    )
+    prefix = "!" if exclude else ""
+    pattern = SelectPattern.parse(f"{prefix}{streams_filter}.{properties_filter}")
+    opposite = None
+    if not remove and pattern.property_pattern == "*":
+        for rule in map(SelectPattern.parse, select_service.current_select):
+            if (
+                rule.stream_pattern == pattern.stream_pattern
+                and rule.negated != pattern.negated
+                and rule.property_pattern in (None, "*")
+            ):
+                opposite = rule.raw
+                break
+
     select_service.update(streams_filter, properties_filter, exclude, remove=remove)
-    if shadowed:
+    if opposite is not None:
+        included = opposite if pattern.negated else pattern.raw
+        excluded = pattern.raw if pattern.negated else opposite
         click.secho(
-            f"Selection '{pattern}' is overridden by '!{pattern}'. "
+            f"Selection '{included}' is overridden by '{excluded}'. "
             "Remove the exclusion to select the stream.",
             fg="yellow",
             err=True,

@@ -62,6 +62,52 @@ class TestCliSelect:
         assert "overridden" not in removed.stderr
 
     @pytest.mark.parametrize(
+        ("existing", "args", "added", "warning"),
+        (
+            (
+                "orders",
+                ("--exclude", "orders"),
+                "!orders.*",
+                "'orders' is overridden by '!orders.*'",
+            ),
+            (
+                "!orders",
+                ("orders",),
+                "orders.*",
+                "'orders.*' is overridden by '!orders'",
+            ),
+            ("orders", ("orders",), "orders.*", None),
+            ("!orders", ("!orders",), "!orders.*", None),
+            ("!orders.id", ("orders",), "orders.*", None),
+        ),
+    )
+    @pytest.mark.usefixtures("project")
+    def test_select_against_configured_rule(
+        self,
+        cli_runner: MeltanoCliRunner,
+        tap: ProjectPlugin,
+        existing: str,
+        args: tuple[str, ...],
+        added: str,
+        warning: str | None,
+    ) -> None:
+        configured = cli_runner.invoke(
+            cli, ["config", "set", tap.name, "_select", json.dumps([existing])]
+        )
+        assert_cli_runner(configured)
+
+        result = cli_runner.invoke(cli, ["select", tap.name, *args])
+        assert_cli_runner(result)
+        if warning is None:
+            assert "overridden" not in result.stderr
+        else:
+            assert warning in result.stderr
+
+        config = cli_runner.invoke(cli, ["config", "print", "--extras", tap.name])
+        assert_cli_runner(config)
+        assert json.loads(config.stdout)["_select"] == [existing, added]
+
+    @pytest.mark.parametrize(
         "environment",
         (
             pytest.param(None, id="no-environment"),
