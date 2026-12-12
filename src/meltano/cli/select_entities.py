@@ -179,7 +179,21 @@ def update(
 ) -> None:
     """Update select pattern for a specific extractor."""
     select_service = SelectService(project, extractor)
+    pattern = f"{streams_filter}.{properties_filter}"
+    opposite = pattern if exclude else f"!{pattern}"
+    shadowed = (
+        not remove
+        and properties_filter == "*"
+        and opposite in select_service.current_select
+    )
     select_service.update(streams_filter, properties_filter, exclude, remove=remove)
+    if shadowed:
+        click.secho(
+            f"Selection '{pattern}' is overridden by '!{pattern}'. "
+            "Remove the exclusion to select the stream.",
+            fg="yellow",
+            err=True,
+        )
 
 
 async def show(
