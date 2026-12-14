@@ -384,7 +384,7 @@ No response body provided.
 
 Further Reading:
 
-- [Meltano Cloud dataset YAML file](/reference/cloud/dataml/datasetml/)
+- [Meltano Cloud dataset YAML file](/reference/cloud/dataml/datasetml)
 - [Example Charts](/reference/cloud/dataml/datasetml/basic-examples)
 
 ---

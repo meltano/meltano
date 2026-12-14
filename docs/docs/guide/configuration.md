@@ -9,7 +9,7 @@ Meltano is responsible for managing the configuration of all of a [project](/con
 It knows what settings are supported by each plugin, and how and when different types of plugins expect to be fed that configuration.
 
 Since this also goes for [extractors](/concepts/plugins#extractors) and [loaders](/concepts/plugins#loaders), you do not need to manually craft the
-[`config.json` files](https://hub.meltano.com/singer/spec#config-files) expected by Singer taps and targets,
+[`config.json` files](https://hub.meltano.com/singer/spec/#config-files) expected by Singer taps and targets,
 because Meltano will generate them on the fly whenever an extractor or loader is used through [`meltano run`](/reference/command-line-interface#run) or [`meltano invoke`](/reference/command-line-interface#invoke).
 
 If the plugin you'd like to use and configure is [supported out of the box](/concepts/plugins#discoverable-plugins), Meltano already knows what settings it supports.

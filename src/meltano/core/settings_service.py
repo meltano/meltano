@@ -8,7 +8,9 @@ import sys
 import typing as t
 import warnings
 from abc import ABC, abstractmethod
+from collections import ChainMap
 from contextlib import contextmanager
+from types import MappingProxyType
 
 from meltano.core.setting_definition import SettingKind
 from meltano.core.settings_store import SettingValueStore
@@ -28,7 +30,7 @@ else:
     from typing_extensions import override
 
 if t.TYPE_CHECKING:
-    from collections.abc import Iterable
+    from collections.abc import Iterable, Mapping
 
     from meltano.core.project import Project
     from meltano.core.setting_definition import EnvVar, SettingDefinition
@@ -176,9 +178,15 @@ class SettingsService(ABC):
         return flatten(self.meltano_yml_config, "dot")
 
     @property
-    def env(self) -> dict[str, str]:
-        """Environment as a dict."""
-        return {**os.environ, **self.env_override}
+    def env(self) -> Mapping[str, str]:
+        """Environment: `env_override` layered over a live view of `os.environ`.
+
+        Read-only, so writes can't leak into `env_override`.
+        """
+        return MappingProxyType(self._env_chain())
+
+    def _env_chain(self) -> ChainMap[str, str]:
+        return ChainMap(self.env_override, os.environ)
 
     def config_with_metadata(
         self,
@@ -209,15 +217,26 @@ class SettingsService(ABC):
             source_manager = source.manager(self, bulk=True, **kwargs)
 
         config = {}
+        non_extras_env: dict[str, str] | None = None
         for setting_def in self.definitions(extras=extras):
             if prefix and not setting_def.name.startswith(prefix):
                 continue
+
+            # Every extra expands against the same non-extra settings: build once
+            if setting_def.is_extra and non_extras_env is None:
+                non_extras_env = self.as_env(
+                    extras=False,
+                    redacted=kwargs.get("redacted", False),
+                    source=source,
+                    source_manager=source_manager,
+                )
 
             value, metadata = self.get_with_metadata(
                 setting_def.name,
                 setting_def=setting_def,
                 source=source,
                 source_manager=source_manager,
+                non_extras_env=non_extras_env,
                 **kwargs,
             )
 
@@ -296,6 +315,7 @@ class SettingsService(ABC):
         setting_def: SettingDefinition | None = None,
         expand_env_vars: bool = True,
         redacted_value: str = REDACTED_VALUE,
+        non_extras_env: dict[str, str] | None = None,
         **kwargs: t.Any,
     ) -> tuple[t.Any, dict[str, t.Any]]:
         """Get a setting with associated metadata.
@@ -308,6 +328,8 @@ class SettingsService(ABC):
             setting_def: get this `SettingDefinition` instead of name
             expand_env_vars: Whether to expand nested environment variables
             redacted_value: the value to use when redacting the setting
+            non_extras_env: non-extra settings as env vars, for expanding extras;
+                computed when needed if not given
             **kwargs: additional keyword args to pass during
                 `SettingsStoreManager` instantiation
 
@@ -324,16 +346,16 @@ class SettingsService(ABC):
             "setting": setting_def,
         }
 
-        expandable_env = {**self.project.dotenv_env, **self.env}
+        expandable_env = ChainMap(*self._env_chain().maps, self.project.dotenv_env)
         if setting_def and setting_def.is_extra:
-            expandable_env.update(
-                self.as_env(
+            if non_extras_env is None:
+                non_extras_env = self.as_env(
                     extras=False,
                     redacted=redacted,
                     source=source,
                     source_manager=source_manager,
-                ),
-            )
+                )
+            expandable_env = expandable_env.new_child(non_extras_env)
 
         manager = source_manager or source.manager(self, **kwargs)
         value, get_metadata = manager.get(name, setting_def=setting_def)

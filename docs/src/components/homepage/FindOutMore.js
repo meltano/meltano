@@ -8,7 +8,7 @@ const FindOutMoreList = [
     title: <>Visit Our Blog</>,
     Svg: require('@site/static/img/homepage/melty.svg').default,
     link: {
-      url: 'https://meltano.com/blog/',
+      url: 'https://meltano.com/blog',
       target: '_blank',
     },
   },

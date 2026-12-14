@@ -2,8 +2,6 @@
 title: Report Vulnerabilities
 description: Learn how to report security vulnerabilities
 layout: doc
-redirect_from:
-  - /the-project/responsible-disclosure/
 sidebar_position: 11
 sidebar_class_name: hidden
 ---

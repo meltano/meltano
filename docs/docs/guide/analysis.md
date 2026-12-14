@@ -76,7 +76,7 @@ meltano invoke superset:load-examples
 # This is equivalent to `superset load_examples` in the Superset documentation
 ```
 
-For more details and a full list of settings, see the [Superset plugin page](https://hub.meltano.com/utilities/superset) on MeltanoHub.
+For more details and a full list of settings, see the [Superset plugin page](https://hub.meltano.com/utilities/superset/) on MeltanoHub.
 
 ## Starting the Superset UI
 
@@ -99,4 +99,4 @@ Once you have the Superset UI up and running the next steps are:
 
 ## Advanced Superset Configurations
 
-For more details on advanced configurations using a [superset_config.py](https://superset.apache.org/docs/installation/configuring-superset) to override Meltano configurations, check out the Superset plugin page on [MeltanoHub](https://hub.meltano.com/utilities/superset#advanced-configuration).
+For more details on advanced configurations using a [superset_config.py](https://superset.apache.org/docs/installation/configuring-superset) to override Meltano configurations, check out the Superset plugin page on [MeltanoHub](https://hub.meltano.com/utilities/superset/#advanced-configuration).

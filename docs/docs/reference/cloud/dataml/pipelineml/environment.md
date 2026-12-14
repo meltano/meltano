@@ -66,5 +66,5 @@ export <NEW_OR_EXISTING_SETTING_NAME>=<NEW_VALUE>
 
 ## Further Reading
 
-- [`MELTANO_STATE_BACKEND_URI](/reference/settings/#state_backenduri)
-- [`MELTANO_ENVIRONMENT`](/concepts/environments/#activation)
+- [`MELTANO_STATE_BACKEND_URI](/reference/settings#state_backenduri)
+- [`MELTANO_ENVIRONMENT`](/concepts/environments#activation)

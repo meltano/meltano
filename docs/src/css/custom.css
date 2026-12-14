@@ -2081,3 +2081,14 @@ article {
   justify-content: center;
   margin-top: 1px;
 }
+
+/* Collapsed API example response bodies (src/components/Snippet.jsx) */
+.snippet-details {
+  margin-bottom: var(--ifm-leading);
+}
+
+.snippet-details > summary {
+  cursor: pointer;
+  font-weight: var(--ifm-font-weight-semibold);
+  margin-bottom: 0.5rem;
+}
