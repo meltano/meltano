@@ -71,7 +71,7 @@ jobs:
         python-version-file: .python-version
 
     - name: Setup uv
-      uses: astral-sh/setup-uv@1db35dd8eee11c5894872e0b383ae6c406cf738d # v10.4.0
+      uses: astral-sh/setup-uv@36300bab3f61b84e19f32b6bd26b7897f3c7e951 # v10.4.2
       with:
         cache-suffix: bench
         python-version: ${{ steps.setup-python.outputs.python-version }}
@@ -81,7 +81,7 @@ jobs:
         uv sync --group testing
 
     - name: Run benchmarks
-      uses: CodSpeedHQ/action@b1f28b5eccf7cb5bfe6a2a89cb3053eb67f1150c # v5.8.0
+      uses: CodSpeedHQ/action@ca909ca8b60401c041f627a1d9117aa90dce9524 # v5.8.1
       env:
         TMPDIR: /dev/shm
       with:
@@ -110,7 +110,7 @@ jobs:
         python-version-file: .python-version
 
     - name: Setup uv
-      uses: astral-sh/setup-uv@1db35dd8eee11c5894872e0b383ae6c406cf738d # v10.4.0
+      uses: astral-sh/setup-uv@36300bab3f61b84e19f32b6bd26b7897f3c7e951 # v10.4.2
       with:
         cache-suffix: imports
 
@@ -123,7 +123,7 @@ jobs:
     # Runs the exec benchmarks from codspeed.yml. Walltime needs CodSpeed's
     # macro runners, so we measure simulated CPU work on a regular runner.
     - name: Run import benchmarks
-      uses: CodSpeedHQ/action@b1f28b5eccf7cb5bfe6a2a89cb3053eb67f1150c # v5.8.0
+      uses: CodSpeedHQ/action@ca909ca8b60401c041f627a1d9117aa90dce9524 # v5.8.1
       with:
         mode: simulation
 
