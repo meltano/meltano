@@ -57,7 +57,9 @@ def load_generator():
     """Return (generate_from_filename, config_factory) or (None, None)."""
     try:
         from json_schema_for_humans.generate import generate_from_filename
-        from json_schema_for_humans.generation_configuration import GenerationConfiguration
+        from json_schema_for_humans.generation_configuration import (
+            GenerationConfiguration,
+        )
     except ImportError:
         return None, None
     return generate_from_filename, GenerationConfiguration
@@ -70,9 +72,9 @@ def make_config(GenerationConfiguration):
     that add or rename configuration options.
     """
     wanted = {
-        "template_name": "html",   # HTML template for an .html destination
-        "expand_buttons": True,    # --expand-buttons
-        "minify": True,            # --minify
+        "template_name": "html",  # HTML template for an .html destination
+        "expand_buttons": True,  # --expand-buttons
+        "minify": True,  # --minify
         "copy_css": True,
         "copy_js": True,
         "show_toc": True,
@@ -150,7 +152,10 @@ def main() -> int:
 
     schema = find_schema(args.schema)
     if schema is None:
-        print("[fail] could not locate meltano.schema.json; pass --schema", file=sys.stderr)
+        print(
+            "[fail] could not locate meltano.schema.json; pass --schema",
+            file=sys.stderr,
+        )
         return 2
     output = Path(args.output) if args.output else DEFAULT_OUTPUT
     print(f"[info] schema={schema} -> {output}")
@@ -158,7 +163,10 @@ def main() -> int:
     version = installed_version()
     if version is None:
         print(f"[fail] {GENERATOR_PACKAGE} is not installed", file=sys.stderr)
-        print(f"[hint] uv pip install {GENERATOR_PACKAGE}=={GENERATOR_VERSION_PIN}", file=sys.stderr)
+        print(
+            f"[hint] uv pip install {GENERATOR_PACKAGE}=={GENERATOR_VERSION_PIN}",
+            file=sys.stderr,
+        )
         return 3
     if version != GENERATOR_VERSION_PIN:
         print(
