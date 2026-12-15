@@ -1,4 +1,3 @@
-#!/usr/bin/env python3
 """Generate human-readable Meltano schema docs with json-schema-for-humans (#7327).
 
 The Meltano JSON schema is authoritative but hard to read as raw JSON. A
@@ -15,7 +14,8 @@ library also makes ``--check`` able to render and compare without side effects.
 Usage:
     python scripts/generate_schema_docs.py
     python scripts/generate_schema_docs.py --check
-    python scripts/generate_schema_docs.py --schema path/to/schema.json --output docs/.../schema_doc.html
+    python scripts/generate_schema_docs.py --schema schema.json
+    python scripts/generate_schema_docs.py --output schema_doc.html
 """
 
 from __future__ import annotations
@@ -39,6 +39,7 @@ ASSET_NAMES = ("schema_doc.min.js", "schema_doc.css")
 
 
 def find_schema(explicit: str | None) -> Path | None:
+    """Resolve the schema path from an explicit value or the bundle layout."""
     if explicit:
         p = Path(explicit)
         return p if p.is_file() else None
@@ -46,14 +47,12 @@ def find_schema(explicit: str | None) -> Path | None:
         return DEFAULT_SCHEMA
     # Fall back to a unique filename match if the bundle layout moves.
     matches = (
-        [p for p in Path("src").rglob("meltano.schema.json")]
-        if Path("src").is_dir()
-        else []
+        list(Path("src").rglob("meltano.schema.json")) if Path("src").is_dir() else []
     )
     return matches[0] if len(matches) == 1 else None
 
 
-def load_generator():
+def load_generator() -> tuple[object, object]:
     """Return (generate_from_filename, config_factory) or (None, None)."""
     try:
         from json_schema_for_humans.generate import generate_from_filename
@@ -65,7 +64,7 @@ def load_generator():
     return generate_from_filename, GenerationConfiguration
 
 
-def make_config(GenerationConfiguration):
+def make_config(config_cls: type[object]) -> object:
     """Build the HTML config with the flags #7327 asks for.
 
     Filtering by dataclass fields keeps this working across generator releases
@@ -79,11 +78,12 @@ def make_config(GenerationConfiguration):
         "copy_js": True,
         "show_toc": True,
     }
-    fields = {f.name for f in dataclasses.fields(GenerationConfiguration)}
-    return GenerationConfiguration(**{k: v for k, v in wanted.items() if k in fields})
+    fields = {f.name for f in dataclasses.fields(config_cls)}
+    return config_cls(**{k: v for k, v in wanted.items() if k in fields})
 
 
 def installed_version() -> str | None:
+    """Return the installed generator version, or None when it is missing."""
     try:
         return metadata.version(GENERATOR_PACKAGE)
     except metadata.PackageNotFoundError:
@@ -92,17 +92,19 @@ def installed_version() -> str | None:
 
 def render(schema: Path, dest: Path) -> Path:
     """Render schema into dest (a temporary directory) and return the HTML path."""
-    generate, Config = load_generator()
+    generate, config_cls = load_generator()
     if generate is None:
-        raise RuntimeError(
+        msg = (
             f"{GENERATOR_PACKAGE} is not installed; install the pinned version "
             f"with: uv pip install {GENERATOR_PACKAGE}=={GENERATOR_VERSION_PIN}"
         )
+        raise RuntimeError(msg)
     dest.mkdir(parents=True, exist_ok=True)
     html = dest / HTML_NAME
-    generate(str(schema), str(html), config=make_config(Config))
+    generate(str(schema), str(html), config=make_config(config_cls))
     if not html.is_file():
-        raise RuntimeError("generator completed without producing schema_doc.html")
+        msg = "generator completed without producing schema_doc.html"
+        raise RuntimeError(msg)
     return html
 
 
@@ -140,6 +142,7 @@ def publish(rendered_dir: Path, output: Path) -> list[str]:
 
 
 def main() -> int:
+    """Run the schema docs generator CLI and return a process exit code."""
     p = argparse.ArgumentParser(description=__doc__)
     p.add_argument("--schema", help="path to the JSON schema")
     p.add_argument("--output", help="path of the generated HTML")
@@ -152,27 +155,22 @@ def main() -> int:
 
     schema = find_schema(args.schema)
     if schema is None:
-        print(
-            "[fail] could not locate meltano.schema.json; pass --schema",
-            file=sys.stderr,
-        )
+        sys.stderr.write("[fail] could not locate meltano.schema.json; pass --schema\n")
         return 2
     output = Path(args.output) if args.output else DEFAULT_OUTPUT
-    print(f"[info] schema={schema} -> {output}")
+    sys.stdout.write(f"[info] schema={schema} -> {output}\n")
 
     version = installed_version()
     if version is None:
-        print(f"[fail] {GENERATOR_PACKAGE} is not installed", file=sys.stderr)
-        print(
-            f"[hint] uv pip install {GENERATOR_PACKAGE}=={GENERATOR_VERSION_PIN}",
-            file=sys.stderr,
+        sys.stderr.write(f"[fail] {GENERATOR_PACKAGE} is not installed\n")
+        sys.stderr.write(
+            f"[hint] uv pip install {GENERATOR_PACKAGE}=={GENERATOR_VERSION_PIN}\n"
         )
         return 3
     if version != GENERATOR_VERSION_PIN:
-        print(
+        sys.stderr.write(
             f"[warn] generator {version} != pinned {GENERATOR_VERSION_PIN}; "
-            "output may differ across environments",
-            file=sys.stderr,
+            "output may differ across environments\n"
         )
 
     try:
@@ -182,18 +180,18 @@ def main() -> int:
                 problems = compare(rendered.parent, output)
                 if problems:
                     for x in problems:
-                        print(f"[fail] {x}", file=sys.stderr)
-                    print("[hint] run without --check to regenerate", file=sys.stderr)
+                        sys.stderr.write(f"[fail] {x}\n")
+                    sys.stderr.write("[hint] run without --check to regenerate\n")
                     return 1
-                print(f"[ok] {output} and its assets are up to date")
+                sys.stdout.write(f"[ok] {output} and its assets are up to date\n")
                 return 0
             written = publish(rendered.parent, output)
     except (RuntimeError, OSError, ValueError) as exc:
-        print(f"[fail] generation failed: {exc}", file=sys.stderr)
+        sys.stderr.write(f"[fail] generation failed: {exc}\n")
         return 4
 
     for f in written:
-        print(f"[ok] wrote {f}")
+        sys.stdout.write(f"[ok] wrote {f}\n")
     return 0
 
 
