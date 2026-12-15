@@ -15,8 +15,8 @@ We've released version [3.6.0](https://github.com/meltano/meltano/releases/tag/v
 This release includes, among other things, the following changes:
 
 * The default value of [`elt.buffer_size`](https://docs.meltano.com/reference/settings#eltbuffer_size) was bumped from 10 MiB to 100 MiB. This should reduce the number of broken pipelines you may encounter when taps emit hefty records.
-* [Logs emitted with the `meltano.core.logging.json_log_formatter`](https://docs.meltano.com/guide/logging/) now include an `exceptions` key containing a structured array of exception objects to aid in log parsing and debugging.
-* Mappings are now correctly [auto-installed](https://docs.meltano.com/reference/command-line-interface/#auto-install-behavior).
+* [Logs emitted with the `meltano.core.logging.json_log_formatter`](https://docs.meltano.com/guide/logging) now include an `exceptions` key containing a structured array of exception objects to aid in log parsing and debugging.
+* Mappings are now correctly [auto-installed](https://docs.meltano.com/reference/command-line-interface#auto-install-behavior).
 * Python 3.8 (EOL 2024/10) is no longer supported.
 * Python 3.13 is now supported.
 

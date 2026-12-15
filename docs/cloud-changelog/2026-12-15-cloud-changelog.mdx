@@ -1,0 +1,23 @@
+---
+slug: 2026-12-15-cloud-changelog
+title: Business Context for AI Assistants, Plugin Update Tasks & a New SharePoint Utility
+date: 2026-12-15
+---
+
+Teach AI assistants how your business works with the new Context page, see available plugin updates as tasks in your workspace, and move files to and from SharePoint with the new `utility-sharepoint` utility. This release also saves tokens on repeat AI diagnoses, and fixes OAuth sign-in in workflows, Google Ads connection settings, and more.
+
+{/* truncate */}
+
+## Features
+
+- **Official support for `utility-sharepoint` ([`v0.1.0`](https://github.com/MeltanoLabs/utility-sharepoint/releases/tag/v0.1.0)):** Add the SharePoint utility to download, upload and list files on a SharePoint site, for example to deliver report files after a pipeline runs.
+- **Teach AI assistants how your business works:** The new Context page holds your organisation's definitions and conventions, plus common questions with the SQL that answers them. AI assistants follow this context whenever they answer questions about your data. Everything is saved to your repository, and you can test the SQL before saving, run it to preview the results, or delete a context. The questions you ask AI assistants are kept in Conversations, which are private to you. Admins can see everyone's conversations and promote relevant answers to Context.
+- **Plugin updates show up as workspace tasks:** When a plugin has an update available, it appears as an Update task in your workspace. Opening the task takes you to the plugin's page, where you can click **Update**.
+
+## Fixes
+
+- **Deploying ingestions across cloned workspaces:** When you clone a workspace and bring its state along, your pipelines now pick up where they left off. Switching a workflow over to an ingestion can still affect its state data and require a quick migration.
+- **AI Diagnose reuses earlier diagnoses:** If a run fails with the same reason and plugin as a run already diagnosed in your workspace, Melty AI Diagnose reuses the earlier diagnosis and saves tokens.
+- **OAuth sign-in in workflows:** Some extractors that support OAuth were missing a **Connect** button when creating or editing a workflow. The button is now available.
+- **Google Ads Customer ID no longer loads forever:** When creating or editing a Google Ads connection, the "Login Customer ID" setting got stuck loading if Google couldn't list your accounts. An appropriate error is now shown instead.
+- **Updated `files-melty-ai` to [`v0.2.4`](https://github.com/meltano/files-melty-ai/releases/tag/v0.2.4):** Update your knowledge base to get the most accurate responses from Agent Melty (the AI Knowledge Kit).

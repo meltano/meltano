@@ -44,6 +44,7 @@ jobs:
             - uv.lock
             - .github/workflows/integration_tests.yml
             - .github/workflows/resources/constraints.txt
+            - .python-version
 
   validate:
     name: Integration Tests (${{ matrix.integration_test }})
@@ -73,13 +74,13 @@ jobs:
         persist-credentials: false
 
     - name: Setup Python
-      uses: actions/setup-python@5fda3b95a4ea91299a34e894583c3862153e4b97 # v7.0.0
+      uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0 # v7.1.0
       id: setup-python
       with:
         python-version-file: .python-version
 
     - name: Setup uv
-      uses: astral-sh/setup-uv@bec219d24cd3e171d82865faccec33120bb574f4 # v10.1.0
+      uses: astral-sh/setup-uv@36300bab3f61b84e19f32b6bd26b7897f3c7e951 # v10.4.2
       with:
         cache-suffix: integration-${{ matrix.integration_test }}
 
@@ -101,7 +102,7 @@ jobs:
         --health-interval 10s
         --health-timeout 5s
         --health-retries 5
-        postgres:13
+        postgres:14
 
     - name: Run integration tests
       env:

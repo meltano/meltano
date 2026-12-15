@@ -1,6 +1,6 @@
 [project]
 name = "meltano"
-version = "4.3.0"
+version = "4.4.1"
 description = "Meltano is your CLI for ELT+: Open Source, Flexible, and Scalable. Move, transform, and test your data with confidence using a streamlined data engineering workflow you’ll love."
 authors = [{ name = "Meltano", email = "hello@meltano.com" }]
 requires-python = ">=3.10"
@@ -17,6 +17,7 @@ classifiers = [
   "Programming Language :: Python :: 3.12",
   "Programming Language :: Python :: 3.13",
   "Programming Language :: Python :: 3.14",
+  "Programming Language :: Python :: 3.15",
   "Operating System :: OS Independent",
 ]
 keywords = [
@@ -32,6 +33,7 @@ dependencies = [
   "backports-strenum>=1.3.1,<2 ; python_version < '3.11'",
   "click>=8.3,<8.6",
   "click-default-group>=1.2.4,<2",
+  "colorama>=0.4.4,<0.5; platform_system == 'Windows'",
   "dateparser>=1.2.1",
   "fasteners>=0.19,<0.21",
   "importlib-metadata>=5 ; python_version < '3.12'",
@@ -48,7 +50,8 @@ dependencies = [
   "ruamel.yaml>=0.18.6,<0.20",
   "smart-open>=7.0.5,<9",
   "snowplow-tracker>=1.0.4,<2",
-  "sqlalchemy>=2.0.35,<2.1",
+  "sqlalchemy>=2.0.54,<2.1 ; python_version < '3.11'",
+  "sqlalchemy>=2.0.54,<2.2 ; python_version >= '3.11'",
   "structlog>=25.5.0,<27",
   "typing-extensions>=4.12.2,<5",
   "tzlocal~=5.3",
@@ -71,7 +74,10 @@ gcs = ["google-cloud-storage>=3"]
 mssql = ["pymssql>=2.3.2,<3"]
 postgres = ["psycopg[binary]>=3.2.3,<4"]
 psycopg2 = ["psycopg2-binary>=2.9.9,<3"]
-s3 = ["boto3>=1.35,<2"]
+s3 = [
+  "botocore>=1.35,<2",
+  "boto3>=1.35,<2",
+]
 
 [project.urls]
 Changelog = "https://github.com/meltano/meltano/blob/main/CHANGELOG.md"
@@ -125,10 +131,9 @@ pre-commit = [
 ]
 testing = [
   { include-group = "coverage" },
-  "colorama>=0.4.4,<0.5",
   "faker>=37.4.2",
   "moto>=5.1.0,!=5.2.0",
-  "pytest>=9",
+  "pytest~=9.1.1",
   "pytest-asyncio>=1.4.0",
   "pytest-codspeed>=4.2.0",
   "pytest-docker~=3.1",
@@ -145,8 +150,8 @@ typing = [
   "backports-strenum",  # TODO: Drop once the runtime dependency is dropped
   "boto3-stubs[essential]>=1.35",
   "importlib-metadata",  # TODO: Drop once the runtime dependency is dropped
-  "mypy>=2.1,<2.4",
-  "ty==0.0.81",
+  "mypy~=2.4.0",
+  "ty==0.0.84",
   "types-dateparser>=1.2.0.20250208",
   "types-jsonschema>=4.23.0.20240813,<5",
   "types-psutil>=7.0.0.20250218,<8",
@@ -242,8 +247,9 @@ skip_covered = true
 
 [tool.commitizen]
 name = "cz_version_bump"
-version = "4.3.0"
+version = "4.4.1"
 prerelease_offset = 1
+bump_message = "chore: Bump version $current_version → $new_version"
 tag_format = "v$major.$minor.$patch$prerelease"
 version_files = [
   "pyproject.toml:^version =",
@@ -332,7 +338,7 @@ exclude = [
 ]
 
 [build-system]
-requires = ["hatchling==1.32.0"]
+requires = ["hatchling==1.32.4"]
 build-backend = "hatchling.build"
 
 [tool.ruff]
@@ -460,9 +466,73 @@ ignore = [
 ]
 
 [tool.uv]
-override-dependencies = [
-  "sqlalchemy>=2.0.35,<2.1 ; python_version < '3.11'",
-  "sqlalchemy>=2.1.0rc1,<2.2 ; python_version >= '3.11'",
-]
 prerelease = "if-necessary"
-required-version = ">=0.9.17"
+required-version = ">=0.12"
+
+[tool.uv.audit]
+ignore = [
+  "GHSA-9vhv-jxww-xfm5",  # Fixed in filelock 4.2.1 (Python 3.11+)
+  "GHSA-2g95-wg33-c5x2",  # Fixed in filelock 4.2.1 (Python 3.11+)
+  "GHSA-567q-5qvw-pf92",  # Fixed in filelock 4.2.1 (Python 3.11+)
+  "GHSA-jqc4-5cvw-7w85",  # Fixed in filelock 4.2.1 (Python 3.11+)
+  "GHSA-v4x8-3wr5-3wq8",  # Fixed in filelock 4.2.1 (Python 3.11+)
+  "GHSA-crv4-6mhj-j5jh",  # Fixed in filelock 4.2.1 (Python 3.11+)
+  "GHSA-rfpc-qcw5-3pc4",  # Fixed in filelock 4.2.1 (Python 3.11+)
+  "GHSA-9c4x-gm8v-wgc4",  # Fixed in filelock 4.2.1 (Python 3.11+)
+  "GHSA-fq56-3cx3-fjxp",  # Fixed in filelock 4.2.1 (Python 3.11+)
+  "GHSA-cwqr-hh33-gh44",  # Fixed in filelock 4.2.1 (Python 3.11+)
+  "GHSA-9j6q-wvj5-jgjg",  # Fixed in filelock 4.2.1 (Python 3.11+)
+  "GHSA-6627-m3xw-93mp",  # Fixed in filelock 4.2.1 (Python 3.11+)
+  "GHSA-wfhq-q4j2-c37m",  # Fixed in filelock 4.2.1 (Python 3.11+)
+  "GHSA-69hj-f68j-2879",  # Fixed in filelock 4.2.1 (Python 3.11+)
+  "GHSA-8mx5-7m5m-r77g",  # Fixed in filelock 4.2.1 (Python 3.11+)
+  "GHSA-m462-7rxw-wvpg",  # Fixed in filelock 4.2.1 (Python 3.11+)
+  "GHSA-fj95-fr6c-h845",  # Fixed in filelock 4.2.1 (Python 3.11+)
+  "GHSA-fmp2-7mgr-gp5h",  # Fixed in filelock 4.3.0 (Python 3.11+)
+  "GHSA-6w8w-m5rc-xhvp",  # Fixed in filelock 4.3.0 (Python 3.11+)
+  "GHSA-8gxc-gmm5-cjc4",  # Fixed in filelock 4.3.0 (Python 3.11+)
+  "GHSA-q5j8-xrw5-8mhf",  # Fixed in filelock 4.3.0 (Python 3.11+)
+  "GHSA-386w-3w6q-9c53",  # Fixed in filelock 4.2.12 (Python 3.11+)
+  "GHSA-c7vg-7rqj-fjhq",  # Fixed in filelock 4.3.0 (Python 3.11+)
+  "GHSA-5qxg-3g64-7g62",  # Fixed in filelock 4.3.0 (Python 3.11+)
+  "GHSA-f65c-c2qh-wf3m",  # Fixed in filelock 4.3.0 (Python 3.11+)
+  "GHSA-qhq2-c99f-cqjv",  # Fixed in filelock 4.3.0 (Python 3.11+)
+  "GHSA-vggp-mrgc-7g8j",  # Fixed in filelock 4.3.0 (Python 3.11+)
+  "GHSA-7mx6-8qvh-pvc4",  # Fixed in filelock 4.3.0 (Python 3.11+)
+  "GHSA-22wc-j8c9-7gxg",  # Fixed in filelock 4.3.0 (Python 3.11+)
+  "GHSA-jcqr-c9r9-vgjh",  # Fixed in filelock 4.3.0 (Python 3.11+)
+  "GHSA-h4mc-mqxc-5vrm",  # Fixed in filelock 4.3.0 (Python 3.11+)
+  "GHSA-qg3h-xpfc-449f",  # Fixed in filelock 4.3.0 (Python 3.11+)
+  "GHSA-v72p-9mx4-gh3c",  # Fixed in filelock 4.3.0 (Python 3.11+)
+  "GHSA-cx2x-xp53-fq3w",  # Fixed in filelock 4.3.0 (Python 3.11+)
+  "GHSA-fff3-xpx8-wvvv",  # Fixed in filelock 4.3.0 (Python 3.11+)
+  "GHSA-f37p-fqrx-f498",  # Fixed in filelock 4.3.0 (Python 3.11+)
+  "GHSA-x3f4-g3q6-f985",  # Fixed in filelock 4.3.0 (Python 3.11+)
+  "GHSA-gqj6-5294-r46r",  # Fixed in filelock 4.3.0 (Python 3.11+)
+  "GHSA-jw9g-h6rh-jp8v",  # Fixed in filelock 4.3.0 (Python 3.11+)
+  "GHSA-8f2v-28m2-26xx",  # Fixed in filelock 4.3.0 (Python 3.11+)
+  "GHSA-j77v-qg7h-37qr",  # Fixed in filelock 4.3.0 (Python 3.11+)
+  "GHSA-6hxh-7x44-pwfg",  # Fixed in filelock 4.3.0 (Python 3.11+)
+  "GHSA-57mc-wxv7-332q",  # Fixed in filelock 4.3.0 (Python 3.11+)
+  "GHSA-hjx8-83j4-9x3q",  # Fixed in filelock 4.3.0 (Python 3.11+)
+]
+
+[tool.deptry]
+known_first_party = ["meltano"]
+
+[tool.deptry.package_module_name_map]
+backports-strenum = "backports"
+# psycopg2-binary = "psycopg2"
+
+[tool.deptry.per_rule_ignores]
+DEP002 = [
+  # OS-specific
+  "colorama",
+  # System Database Backends
+  "psycopg",
+  "psycopg2-binary",
+  "pymssql",
+  # Misc.
+  "pip",
+  "virtualenv",
+]

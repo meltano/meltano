@@ -242,7 +242,7 @@ You can also use the `--discover` flag to see details about the supported stream
 meltano invoke tap-my-custom-source --discover
 ```
 
-You can also use [`meltano select`](/getting-started#select-entities-and-attributes-to-extract)
+You can also use [`meltano select`](/guide/complete_tutorial#select-entities-and-attributes-to-extract)
 to parse your `catalog` and list all available entities and attributes:
 
 ```bash
@@ -540,7 +540,7 @@ _**It is best practice not to store sensitive values directly in `meltano.yml`.*
 
 Note in our example above, we provided values directly for `username` and `start_date` but we did not enter a value
 for password. This was to avoid storing sensitive credentials in clear text within our source code. Instead, make sure the setting is set to `sensitive: true` and then
-run [`meltano config set <plugin> password <value>`](/getting-started#configure-the-extractor). You can also set the matching environment variable for this
+run [`meltano config set <plugin> password <value>`](/guide/complete_tutorial#configure-the-extractor). You can also set the matching environment variable for this
 setting by running `export TAP_MY_CUSTOM_SOURCE_PASSWORD=<value>`.
 
 You may use any of the following to configure setting values (in order of precedence):
@@ -608,7 +608,7 @@ Once your repo is installable with pip, you can reference this in your `meltano.
 ## References
 
 - [SDK for Singer Taps and Targets](https://sdk.meltano.com)
-- [Singer Spec](https://hub.meltano.com/singer/spec)
-- [Meltano Blog - How to Build a Custom Extractor](https://meltano.com/blog/how-to-build-a-custom-extractor-with-meltano/)
+- [Singer Spec](https://hub.meltano.com/singer/spec/)
+- [Meltano Blog - How to Build a Custom Extractor](https://meltano.com/blog/how-to-build-a-custom-extractor-with-meltano)
 
 [uv]: https://docs.astral.sh/uv/

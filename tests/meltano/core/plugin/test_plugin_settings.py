@@ -1,10 +1,12 @@
 from __future__ import annotations
 
+import os
 import platform
 import re
 import typing as t
 import warnings
 from datetime import datetime, timezone
+from unittest import mock
 
 import dotenv
 import pytest
@@ -17,6 +19,7 @@ from meltano.core.settings_service import (
     FEATURE_FLAG_PREFIX,
     REDACTED_VALUE,
     FeatureFlags,
+    SettingsService,
     SettingValueStore,
 )
 from meltano.core.settings_store import (
@@ -309,7 +312,7 @@ class TestPluginSettingsService:
         assert by_name["test_environment"].is_custom
 
         with project.meltano_update() as meltano:
-            plugin = meltano.plugins.extractors[0]
+            plugin = _plugin_named(meltano.plugins.extractors, subject.plugin.name)
             assert "test_environment" not in plugin.config
 
             dev_environment = meltano.environments[0]
@@ -547,21 +550,21 @@ class TestPluginSettingsService:
         subject.set("test_b", "THIS_IS_FROM_YML", store=store)
 
         with project.meltano_update() as meltano:
-            extractor = meltano.plugins.extractors[0]
+            extractor = _plugin_named(meltano.plugins.extractors, subject.plugin.name)
             assert extractor.config["test_a"] == "THIS_IS_FROM_YML"
             assert extractor.config["test_b"] == "THIS_IS_FROM_YML"
 
         subject.unset("test_a", store=store)
 
         with project.meltano_update() as meltano:
-            extractor = meltano.plugins.extractors[0]
+            extractor = _plugin_named(meltano.plugins.extractors, subject.plugin.name)
             assert "test_a" not in extractor.config
             assert extractor.config["test_b"] == "THIS_IS_FROM_YML"
 
         subject.reset(store=store)
 
         with project.meltano_update() as meltano:
-            extractor = meltano.plugins.extractors[0]
+            extractor = _plugin_named(meltano.plugins.extractors, subject.plugin.name)
             assert "test_a" not in extractor.config
             assert "test_b" not in extractor.config
 
@@ -704,7 +707,9 @@ class TestPluginSettingsService:
 
         def yml_config():
             with project.meltano_update() as meltano:
-                extractor = meltano.plugins.extractors[0]
+                extractor = _plugin_named(
+                    meltano.plugins.extractors, subject.plugin.name
+                )
                 return extractor.config
 
         def final_config():
@@ -1157,3 +1162,64 @@ class TestPluginSettingsService:
             env_override={"SHARED_ENV_VAR": "from_child"},
         )
         assert child_service.env_override.get("SHARED_ENV_VAR") == "from_child"
+
+
+class TestSettingsSnapshot:
+    def test_environ_never_copied(
+        self,
+        subject: PluginSettingsService,
+        monkeypatch: pytest.MonkeyPatch,
+    ) -> None:
+        environ_iter = mock.create_autospec(
+            os._Environ.__iter__,
+            side_effect=os._Environ.__iter__,
+        )
+        monkeypatch.setattr(os._Environ, "__iter__", environ_iter)
+        subject.as_dict(extras=True, process=True)
+        subject.get("_select")
+        environ_iter.assert_not_called()
+
+    def test_env_override_wins_over_environ(
+        self,
+        tap: ProjectPlugin,
+        plugin_settings_service_factory: PluginSettingsServiceFactory,
+        monkeypatch: pytest.MonkeyPatch,
+        env_var: t.Callable[[PluginSettingsService, str], str],
+    ) -> None:
+        name = env_var(plugin_settings_service_factory(tap), "test")
+        monkeypatch.setenv(name, "from_environ")
+        subject = plugin_settings_service_factory(
+            tap,
+            env_override={name: "from_override"},
+        )
+        assert subject.get("test") == "from_override"
+        assert subject.as_dict()["test"] == "from_override"
+
+    def test_env_is_read_only(self, subject: PluginSettingsService) -> None:
+        with pytest.raises(TypeError):
+            subject.env["MELTANO_TEST_READ_ONLY"] = "1"  # type: ignore[index]  # ty:ignore[invalid-assignment]
+        assert "MELTANO_TEST_READ_ONLY" not in subject.env_override
+
+    def test_settings_env_for_extras_computed_once_per_call(
+        self,
+        subject: PluginSettingsService,
+        monkeypatch: pytest.MonkeyPatch,
+    ) -> None:
+        calls = []
+        as_env = SettingsService.as_env
+
+        def recording_as_env(
+            service: SettingsService,
+            **kwargs: t.Any,
+        ) -> dict[str, str]:
+            calls.append((service, *kwargs.values()))
+            return as_env(service, **kwargs)
+
+        monkeypatch.setattr(SettingsService, "as_env", recording_as_env)
+        subject.as_dict(extras=True, process=True)
+        assert calls
+        assert len(calls) == len(set(calls))
+
+
+def _plugin_named(plugins: t.Iterable[ProjectPlugin], name: str) -> ProjectPlugin:
+    return next(plugin for plugin in plugins if plugin.name == name)

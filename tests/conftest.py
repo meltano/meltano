@@ -76,7 +76,15 @@ def pytest_configure(config: pytest.Config):
     if sys.version_info < (3, 11):
         config.addinivalue_line(
             "filterwarnings",
-            r"ignore:You are using a Python version \(3\.10\.\d+\) which Google will "
+            r"once:You are using a non-supported Python version \(3\.10\.\d+\). Google "
+            "will not post any further updates to google.api_core supporting this "
+            "Python version. Please upgrade to the latest Python version, or at least "
+            "Python 3.11, and then update google.api_core.:FutureWarning",
+        )
+    elif sys.version_info < (3, 12):
+        config.addinivalue_line(
+            "filterwarnings",
+            r"ignore:You are using a Python version \(3\.11\.\d+\) which Google will "
             "stop supporting in new releases of google.api_core once it reaches its "
             "end of life:FutureWarning",
         )
@@ -270,7 +278,7 @@ def _no_cloud_session() -> t.Iterator[None]:
     """
     with mock.patch.object(
         MeltanoHubService,
-        "_cloud_credentials",
+        "cloud_credentials",
         staticmethod(lambda: None),
     ):
         yield

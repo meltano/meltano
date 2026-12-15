@@ -55,7 +55,7 @@ meltano lock
 4. (Optional) Remove the `ff.plugin_locks_required` feature flag after upgrading to Meltano v3, since it has no effect in Meltano v3.
 
 :::tip
-<p>For <a href="/guide/plugin-management/#custom-plugins">custom plugins</a>, you might need to add a <code>namespace</code> to the plugin definition.</p>
+<p>For <a href="/guide/plugin-management#custom-plugins">custom plugins</a>, you might need to add a <code>namespace</code> to the plugin definition.</p>
 :::
 
 ## Removed
@@ -64,11 +64,11 @@ meltano lock
 
 In line with the deprecation of the [`meltano elt`](/reference/command-line-interface#elt) command in favor of [`meltano el`](/reference/command-line-interface#el), the `target_schema` extra setting of [loaders](/concepts/plugins#loaders) has been removed.
 
-This should impact very few users, as the `target_schema` extra setting was only used by the [`dbt` transformer](/concepts/plugins#transformers), which has been deprecated in favor of [adapter-specific dbt utilities](/guide/migrate-an-existing-dbt-project/#add-dbt-transformer).
+This should impact very few users, as the `target_schema` extra setting was only used by the [`dbt` transformer](/concepts/plugins#transformers), which has been deprecated in favor of [adapter-specific dbt utilities](/guide/migrate-an-existing-dbt-project#add-dbt-transformer).
 
 #### Migration steps
 
-1. In the configuration for the `dbt` transformer plugin, set the `source_schema` value to the appropriate environment variable for your target (e.g. [`$MELTANO_LOAD__DEFAULT_TARGET_SCHEMA`](https://hub.meltano.com/loaders/target-postgres#default_target_schema-setting) for Postgres).
+1. In the configuration for the `dbt` transformer plugin, set the `source_schema` value to the appropriate environment variable for your target (e.g. [`$MELTANO_LOAD__DEFAULT_TARGET_SCHEMA`](https://hub.meltano.com/loaders/target-postgres/#default_target_schema-setting) for Postgres).
 
 ### The Meltano UI
 

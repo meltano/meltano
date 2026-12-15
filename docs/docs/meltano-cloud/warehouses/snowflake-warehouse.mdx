@@ -1,11 +1,11 @@
 ---
-title:  Snowflake Store
+title: Snowflake Warehouse
 description: Whitelist IP ranges and set up key pair authentication
 layout: doc
-sidebar_position: 15
+sidebar_position: 1
 ---
 
-# Snowflake Store
+# Snowflake Warehouse
 
 Our team at Meltano regularly shares best practices for secure and efficient analytics engineering. Whether you're new to analytics or an experienced developer, these guides provide practical setup instructions for common Snowflake security configurations.
 
@@ -166,7 +166,7 @@ If both outputs match, the public key has been configured correctly.
 
 Taps that emit Arrow-encoded Singer `BATCH` messages are loaded natively by `target-snowflake`, with no configuration required. Set `clean_up_batch_files` to `false` if you need to keep the batch files around for debugging (defaults to `true`).
 
-See [Arrow BATCH Support](/meltano-cloud/arrow-support/) for supported extractors and how to enable Arrow output on the tap.
+See [Arrow BATCH Support](/meltano-cloud/arrow-support) for supported extractors and how to enable Arrow output on the tap.
 
 ---
 

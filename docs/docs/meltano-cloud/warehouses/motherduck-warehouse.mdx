@@ -1,11 +1,11 @@
 ---
-title: MotherDuck Store
+title: MotherDuck Warehouse
 description: Prepare your MotherDuck catalog for use with Meltano
 layout: doc
-sidebar_position: 18
+sidebar_position: 6
 ---
 
-# MotherDuck Store
+# MotherDuck Warehouse
 
 ## Create a new database
 
@@ -30,7 +30,7 @@ To create an access token for your MotherDuck database, follow these steps:
 
 To configure your Meltano Workspace to use your MotherDuck database, follow these steps:
 
-1. Add a new store to your Meltano Workspace using the `motherduck` store type.
+1. In **Warehouses**, click **+ Warehouse** and choose **MotherDuck**.
 1. Use `md:<your-database>` as the connection string, replacing `<your-database>` with the name of your database.
 1. Paste in the access token you copied from the MotherDuck settings page.
 
@@ -38,4 +38,4 @@ To configure your Meltano Workspace to use your MotherDuck database, follow thes
 
 Taps that emit Arrow- or JSONL-encoded Singer `BATCH` messages are loaded natively by `target-motherduck`, with no configuration required. Metadata columns and hard delete aren't applied to BATCH-sourced records.
 
-See [Arrow BATCH Support](/meltano-cloud/arrow-support/) for supported extractors and how to enable Arrow output on the tap.
+See [Arrow BATCH Support](/meltano-cloud/arrow-support) for supported extractors and how to enable Arrow output on the tap.

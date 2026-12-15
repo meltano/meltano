@@ -2,6 +2,22 @@
 
 from __future__ import annotations
 
+__lazy_modules__ = {
+    "asyncio",
+    "meltano.core.block.block_parser",
+    "meltano.core.block.extract_load",
+    "meltano.core.block.plugin_command",
+    "meltano.core.logging.utils",
+    "meltano.core.plugin_install_service",
+    "meltano.core.project",
+    "meltano.core.project_settings_service",
+    "meltano.core.runner",
+    "meltano.core.tracking",
+    "meltano.core.tracking.contexts",
+    "meltano.core.tracking.contexts.plugins",
+    "uuid",
+}
+
 import asyncio
 import time
 import typing as t
@@ -202,6 +218,7 @@ async def run(
             state_strategy=state_strategy_,
             run_id=run_id,
         )
+        ctx.call_on_close(parser.close_sessions)
         parsed_blocks = list(parser.find_blocks(0))
         if not parsed_blocks:
             tracker.track_command_event(CliEvent.aborted)

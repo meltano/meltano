@@ -2,8 +2,6 @@
 title: Plugins
 description: Meltano takes a modular approach to data engineering and EL(T), where your project and pipelines are composed of plugins.
 layout: doc
-redirect_from:
-  - /guide/analysis
 sidebar_position: 2
 ---
 
@@ -36,8 +34,8 @@ In your project, **plugins** extend this description with a specific configurati
 This means that [different configurations](/guide/configuration#multiple-plugin-configurations) of the same package (base plugin)
 would be represented in your project as separate plugins with their own unique names,
 that can be thought of as differently initialized instances of the same class.
-For example: extractors `tap-postgres--billing` and `tap-postgres--events` derived from base extractor [`tap-postgres`](https://hub.meltano.com/extractors/postgres.html),
-or `tap-google-analytics--client-foo` and `tap-google-analytics--client-bar` derived from base extractor [`tap-google-analytics`](https://hub.meltano.com/extractors/google-analytics.html).
+For example: extractors `tap-postgres--billing` and `tap-postgres--events` derived from base extractor [`tap-postgres`](https://hub.meltano.com/extractors/tap-postgres/),
+or `tap-google-analytics--client-foo` and `tap-google-analytics--client-bar` derived from base extractor [`tap-google-analytics`](https://hub.meltano.com/extractors/tap-google-analytics/).
 
 Each plugin in a project can either:
 
@@ -137,7 +135,7 @@ These plugin types are deprecated:
 Extractors are [pip packages](https://pip.pypa.io/en/stable/) used by [`meltano run`](/reference/command-line-interface#run) or [`meltano invoke`](/reference/command-line-interface#invoke) as part of [data integration](/guide/integration).
 They are responsible for pulling data out of arbitrary data sources: databases, SaaS APIs, or file formats.
 
-Meltano supports [Singer taps](https://singer.io): executables that implement the [Singer specification](https://hub.meltano.com/singer/spec).
+Meltano supports [Singer taps](https://singer.io): executables that implement the [Singer specification](https://hub.meltano.com/singer/spec/).
 
 To learn which extractors are [discoverable](#discoverable-plugins) and supported out of the box, refer to the [Extractors page](https://hub.meltano.com/extractors/).
 
@@ -161,11 +159,11 @@ Extractors support the following [extras](/guide/configuration#plugin-extras):
 - [`meltano el`](/reference/command-line-interface#el) CLI option: `--catalog`
 - Default: None
 
-An extractor's `catalog` [extra](/guide/configuration#plugin-extras) holds a path to a [catalog file](https://hub.meltano.com/singer/spec#catalog-files) (relative to the [project directory](/concepts/project)) to be provided to the extractor
+An extractor's `catalog` [extra](/guide/configuration#plugin-extras) holds a path to a [catalog file](https://hub.meltano.com/singer/spec/#catalog-files) (relative to the [project directory](/concepts/project)) to be provided to the extractor
 when it is run in [sync mode](https://github.com/singer-io/getting-started/blob/master/docs/SYNC_MODE.md) using [`meltano el`](/reference/command-line-interface#el) or [`meltano invoke`](/reference/command-line-interface#invoke).
 
 If a catalog path is not set, the catalog will be [generated on the fly](/guide/integration#extractor-catalog-generation)
-by running the extractor in [discovery mode](https://hub.meltano.com/singer/spec#discovery-mode) and applying the [schema](#schema-extra), [selection](#select-extra), and [metadata](#metadata-extra) rules to the discovered file.
+by running the extractor in [discovery mode](https://hub.meltano.com/singer/spec/#discovery-mode) and applying the [schema](#schema-extra), [selection](#select-extra), and [metadata](#metadata-extra) rules to the discovered file.
 
 [Selection filter rules](#select-filter-extra) are always applied to manually provided catalogs as well as discovered ones.
 
@@ -227,7 +225,7 @@ when this extractor is used in a pipeline with a [loader](#loaders) for a databa
 
 The value of this extra [can be referenced](/guide/configuration#expansion-in-setting-values) from a loader's configuration using the `MELTANO_EXTRACT__LOAD_SCHEMA`
 [pipeline environment variable](/guide/integration#pipeline-environment-variables).
-It is used as the default value for the [`target-postgres`](https://hub.meltano.com/loaders/postgres.html) and [`target-snowflake`](https://hub.meltano.com/loaders/snowflake.html) `schema` settings.
+It is used as the default value for the [`target-postgres`](https://hub.meltano.com/loaders/target-postgres/) and [`target-snowflake`](https://hub.meltano.com/loaders/target-snowflake/) `schema` settings.
 
 ##### How to use
 
@@ -273,8 +271,8 @@ export TAP_GITLAB__LOAD_SCHEMA=gitlab_data
 - Default: `{}` (an empty object)
 
 An extractor's `metadata` [extra](/guide/configuration#plugin-extras) holds an object describing
-[Singer stream and property metadata](https://hub.meltano.com/singer/spec#metadata)
-rules that are applied to the extractor's [discovered catalog file](https://hub.meltano.com/singer/spec#catalog-files)
+[Singer stream and property metadata](https://hub.meltano.com/singer/spec/#metadata)
+rules that are applied to the extractor's [discovered catalog file](https://hub.meltano.com/singer/spec/#catalog-files)
 when the extractor is run using [`meltano run`](/reference/command-line-interface#run), [`meltano invoke`](/reference/command-line-interface#invoke), or [`meltano el`](/reference/command-line-interface#el).
 These rules are not applied when a catalog is [provided manually](#catalog-extra).
 
@@ -351,8 +349,8 @@ Common metadata keys that can be set include:
 - Default: `{}` (an empty object)
 
 An extractor's `schema` [extra](/guide/configuration#plugin-extras) holds an object describing
-[Singer stream schema](https://hub.meltano.com/singer/spec#schemas) override
-rules that are applied to the extractor's [discovered catalog file](https://hub.meltano.com/singer/spec#catalog-files)
+[Singer stream schema](https://hub.meltano.com/singer/spec/#schemas) override
+rules that are applied to the extractor's [discovered catalog file](https://hub.meltano.com/singer/spec/#catalog-files)
 when the extractor is run using [`meltano el`](/reference/command-line-interface#el) or [`meltano invoke`](/reference/command-line-interface#invoke).
 These rules are not applied when a catalog is [provided manually](#catalog-extra).
 
@@ -419,7 +417,7 @@ export TAP_POSTGRES__SCHEMA_SOME_STREAM_ID_CREATED_AT_FORMAT=date
 - Default: `["*.*"]`
 
 An extractor's `select` [extra](/guide/configuration#plugin-extras) holds an array of [stream and property selection rules](/reference/command-line-interface#select)
-that are applied to the extractor's [discovered catalog file](https://hub.meltano.com/singer/spec#catalog-files)
+that are applied to the extractor's [discovered catalog file](https://hub.meltano.com/singer/spec/#catalog-files)
 when the extractor is run using [`meltano run`](/reference/command-line-interface#run), [`meltano invoke`](/reference/command-line-interface#invoke), or [`meltano el`](/reference/command-line-interface#el).
 These rules are not applied when a catalog is [provided manually](#catalog-extra).
 
@@ -663,7 +661,7 @@ meltano el tap-gitlab target-postgres --select users commits
 - [`meltano el`](/reference/command-line-interface#el) CLI option: `--state`
 - Default: None
 
-An extractor's `state` [extra](/guide/configuration#plugin-extras) holds a path to a [state file](https://hub.meltano.com/singer/spec#state-files) (relative to the [project directory](/concepts/project)) to be provided to the extractor
+An extractor's `state` [extra](/guide/configuration#plugin-extras) holds a path to a [state file](https://hub.meltano.com/singer/spec/#state-files) (relative to the [project directory](/concepts/project)) to be provided to the extractor
 when it is run as part of a pipeline using [`meltano el`](/reference/command-line-interface#el).
 
 If a state path is not set, the state will be [looked up automatically](/guide/integration#incremental-replication-state) based on the ELT run's State ID.
@@ -762,7 +760,7 @@ export TAP_GITLAB__USE_CACHED_CATALOG=false
 Loaders are [pip packages](https://pip.pypa.io/en/stable/) used by [`meltano el`](/reference/command-line-interface#el) as part of [data integration](/guide/integration).
 They are responsible for loading [extracted](#extractors) data into arbitrary data destinations: databases, SaaS APIs, or file formats.
 
-Meltano supports [Singer targets](https://singer.io): executables that implement the [Singer specification](https://hub.meltano.com/singer/spec).
+Meltano supports [Singer targets](https://singer.io): executables that implement the [Singer specification](https://hub.meltano.com/singer/spec/).
 
 To learn which loaders are [discoverable](#discoverable-plugins) and supported out of the box, refer to the [Loaders page](https://hub.meltano.com/loaders/).
 
@@ -1059,7 +1057,7 @@ The utility plugin type represents all non-EL plugins.
 Plugins that were under the transformer (e.g. dbt) and orchestrator (e.g. Airflow, Dagster) plugin types are now included as utilities.
 
 Also any additional [pip package](https://pip.pypa.io/en/stable/) that exposes an executable can be added to your project as a utility.
-Meltano has a selection of available utilities listed on [MeltanoHub](https://hub.meltano.com/utilities), or you can easily add your own custom utility.
+Meltano has a selection of available utilities listed on [MeltanoHub](https://hub.meltano.com/utilities/), or you can easily add your own custom utility.
 
 Meltano also has an [Extension Developer Kit (EDK)](/guide/advanced-topics#extension-developer-kit-edk) that can be used to integrate existing data tools with Meltano.
 
@@ -1174,5 +1172,3 @@ call mappings that leverage the same plugin at multiple locations numerous times
 # Mask the id if the customer is in the EU region using transform-field mapper.
 $ tap-someapi fix-null-country set-region-from-country  mask-id-if-eu target-jsonl
 ```
-
-<script src="/js/tabs.js"></script>
