@@ -1,3 +1,4 @@
+# ruff: noqa: INP001
 """Generate human-readable Meltano schema docs with json-schema-for-humans (#7327).
 
 The Meltano JSON schema is authoritative but hard to read as raw JSON. A
