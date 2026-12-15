@@ -11,6 +11,7 @@ Usage:
     python scripts/generate_schema_docs.py --check
     python scripts/generate_schema_docs.py --schema path/to/schema.json --output docs/.../meltano.html
 """
+
 from __future__ import annotations
 
 import argparse
@@ -31,7 +32,11 @@ def find_schema(explicit: str | None) -> Path | None:
     if DEFAULT_SCHEMA.is_file():
         return DEFAULT_SCHEMA
     # Fall back to a unique filename match if the bundle layout moves.
-    matches = [p for p in Path("src").rglob("meltano.schema.json")] if Path("src").is_dir() else []
+    matches = (
+        [p for p in Path("src").rglob("meltano.schema.json")]
+        if Path("src").is_dir()
+        else []
+    )
     return matches[0] if len(matches) == 1 else None
 
 
@@ -39,12 +44,19 @@ def main() -> int:
     p = argparse.ArgumentParser(description=__doc__)
     p.add_argument("--schema", help="path to the JSON schema")
     p.add_argument("--output", help="path of the generated HTML")
-    p.add_argument("--check", action="store_true", help="report what would be generated, write nothing")
+    p.add_argument(
+        "--check",
+        action="store_true",
+        help="report what would be generated, write nothing",
+    )
     args = p.parse_args()
 
     schema = find_schema(args.schema)
     if schema is None:
-        print("[fail] could not locate meltano.schema.json; pass --schema", file=sys.stderr)
+        print(
+            "[fail] could not locate meltano.schema.json; pass --schema",
+            file=sys.stderr,
+        )
         return 2
     output = Path(args.output) if args.output else DEFAULT_OUTPUT
     print(f"[info] schema={schema} -> {output}")
