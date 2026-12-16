@@ -1,6 +1,6 @@
 ---
 title: Create a Custom Extractor
-description: Learn how to use Meltano to create a custom data extractor.
+description: "Build a custom Meltano extractor for a REST API with the Meltano SDK: create it from a template, configure the source, then add the tap to your project."
 layout: doc
 ---
 

@@ -343,7 +343,7 @@
 
 [[redirects]]
   from = "/cloud/*"
-  to = "https://docs.arch.dev/"
+  to = "/meltano-cloud/cloud-overview"
   status = 301
   force = true
 
@@ -640,6 +640,11 @@
 [[redirects]]
   from = "/the-project/responsible-disclosure"
   to = "/contribute/responsible-disclosure"
+  status = 301
+
+[[redirects]]
+  from = "/contribute/api"
+  to = "/contribute"
   status = 301
 
 [[redirects]]

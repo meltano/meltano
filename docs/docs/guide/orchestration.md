@@ -1,6 +1,7 @@
 ---
-title: Orchestrate Data
-description: Learn how to schedule and orchestrate your pipelines using Meltano and Airflow.
+title: Schedule and Orchestrate Pipelines
+sidebar_label: Orchestrate Data
+description: "Schedule and orchestrate Meltano data pipelines: define jobs, add schedules with the CLI, and run them automatically with Apache Airflow DAGs."
 layout: doc
 sidebar_position: 6
 ---

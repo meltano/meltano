@@ -1,6 +1,7 @@
 ---
-title: Deployment in Production
-description: Learn how to deploy your ELT pipelines in production.
+title: Deploy Meltano to Production
+sidebar_label: Deployment in Production
+description: "Deploy Meltano ELT pipelines to production: install your project and plugins, store state and logs, manage secrets and configuration, and run pipelines."
 layout: doc
 sidebar_position: 9
 ---
@@ -27,9 +28,9 @@ you can skip steps 1 through 3 and refer primarily to the "Containerized Meltano
 
 ## Managed Hosting Options
 
-Meltano Cloud has been [shut down in favor of Arch](https://meltano.com/blog/were-bringing-powerful-data-engineering-capabilities-to-software-teams-with-arch).
+[Meltano Cloud](/meltano-cloud/cloud-overview) is the fully managed, hosted edition of Meltano. It handles deployments, scheduling, credentials and monitoring for you, so you can skip the steps on this page. See [Which Meltano?](/getting-started/which-meltano) to compare it with Meltano Open.
 
-Consider running your Meltano pipelines using a managed Airflow service like [Astronomer](https://www.astronomer.io/), [Google Cloud Composer](https://cloud.google.com/composer/), or [Amazon MWAA](https://docs.aws.amazon.com/mwaa).
+If you'd rather manage your own deployment, consider running your Meltano pipelines using a managed Airflow service like [Astronomer](https://www.astronomer.io/), [Google Cloud Composer](https://cloud.google.com/composer/), or [Amazon MWAA](https://docs.aws.amazon.com/mwaa).
 
 ## Your Meltano project
 

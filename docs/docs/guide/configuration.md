@@ -1,6 +1,7 @@
 ---
-title: Manage Configuration
-description: Learn how to manage the configuration of your project's plugins.
+title: Configure Meltano Plugins
+sidebar_label: Manage Configuration
+description: "Configure Meltano plugins with meltano.yml, environment variables and the CLI. Learn how configuration layers work, and how to use custom settings and extras."
 layout: doc
 sidebar_position: 3
 ---

@@ -1,6 +1,7 @@
 ---
-title: General Usage
-description: Learn how to manage your Meltano project's plugins.
+title: Manage Meltano Plugins
+sidebar_label: General Usage
+description: "Add, install, update, pin and remove the plugins in your Meltano project, including custom plugins, plugin inheritance, forks and switching between variants."
 layout: doc
 sidebar_position: 2
 ---

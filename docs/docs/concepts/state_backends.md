@@ -1,6 +1,6 @@
 ---
 title: State Backends
-description: State backends are used for persisting state between pipeline runs.
+description: "Store Meltano pipeline state in the system database, local files, AWS S3, Azure Blob Storage, Google Cloud Storage or Snowflake for incremental runs."
 layout: doc
 sidebar_position: 3
 ---

@@ -1,6 +1,6 @@
 ---
 title: Logging and Monitoring
-description: Learn how to configure logging and monitoring for Meltano.
+description: "Configure Meltano logging and monitoring: change log formats and levels, view job logs, parse structured logs, and send logs to Datadog or Google Cloud."
 layout: doc
 sidebar_position: 19
 ---

@@ -1,6 +1,7 @@
 ---
-title: "Connectors"
-description: Details the Meltano Connector Quality Standards
+title: Connector Quality Standards
+sidebar_label: "Connectors"
+description: "How Meltano rates connectors: what Gold, Silver and Bronze quality mean, who maintains each connector, and which ones are ready for production."
 layout: doc
 sidebar_position: 5
 sidebar_class_name: hidden
@@ -46,7 +47,7 @@ Connectors that are not based on the Meltano SDK typically do not use all the fe
 
 **What are the criteria for a connector to be considered an Official, Partner, or Community connector?**
 
-Please [reach out to us](https://arch.dev/contact/) for more information on how to become a Partner.
+Please [reach out to us](https://meltano.com/contact) for more information on how to become a Partner.
 
 **How is the repository responsiveness determined and what does “High”, “Medium”, and “Low” mean in this context?**
 
@@ -62,13 +63,13 @@ There are multiple ways to improve a connector's quality. Please [review this pa
 
 **Can I request a connector to be built or improved if it doesn’t meet my needs?**
 
-Yes. Please [reach out to us](https://arch.dev/contact/) with your request.
+Yes. Please [reach out to us](https://meltano.com/contact) with your request.
 
 ## Platinum Connector Support
 
 Meltano offers Platinum Connectors Support for many connectors.
 
-To learn more about which connectors are Platinum Certified, please [reach out to the team](https://arch.dev/contact/).
+To learn more about which connectors are Platinum Certified, please [reach out to the team](https://meltano.com/contact).
 
 ### Platinum Certified Connector - Guarantees
 
@@ -82,4 +83,4 @@ Each Platinum Connector will have the following guarantees:
 - Proactive API and changelog monitoring
 
 For our Customers, we offer additional SLAs around our responsiveness and notifications for any problems with the connectors.
-[Reach out to the team](https://arch.dev/contact/) to learn more.
+[Reach out to the team](https://meltano.com/contact) to learn more.

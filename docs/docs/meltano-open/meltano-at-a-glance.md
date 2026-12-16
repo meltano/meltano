@@ -1,6 +1,6 @@
 ---
 title: Meltano for ELT at a Glance
-description: If you want to know why you should use Meltano, here's a quick overview of the basics of all of it.
+description: "A quick technical overview of Meltano as an ELT platform: what the declarative data integration engine does, how it fits together and its core workflow."
 layout: doc
 sidebar_position: 1
 ---

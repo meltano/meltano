@@ -1,6 +1,6 @@
 ---
 title: Inline Data Mapping
-description: Alter records and streams on the fly.
+description: "Use Meltano mappers and inline stream maps to rename, filter, transform or hash data as it moves between extractors and loaders, before it is stored."
 layout: doc
 sidebar_position: 5
 ---

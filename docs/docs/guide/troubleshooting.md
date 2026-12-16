@@ -1,6 +1,7 @@
 ---
-title: Troubleshooting
-description: Learn what you can do if you need to troubleshoot
+title: Troubleshoot Meltano Pipelines
+sidebar_label: Troubleshooting
+description: "Troubleshoot Meltano pipelines: turn on debug logging, isolate a failing connector or stream, check tap capabilities and fix incremental replication problems."
 layout: doc
 sidebar_position: 25
 ---
