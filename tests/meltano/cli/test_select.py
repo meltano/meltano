@@ -23,6 +23,90 @@ if t.TYPE_CHECKING:
 
 
 class TestCliSelect:
+    @pytest.mark.parametrize("first_mode", ("include", "exclude"))
+    @pytest.mark.usefixtures("project")
+    def test_warn_for_conflicting_whole_stream_patterns(
+        self,
+        cli_runner: MeltanoCliRunner,
+        tap: ProjectPlugin,
+        first_mode: str,
+    ) -> None:
+        base_args = ["select", tap.name]
+        stream = f"conflict_probe_{first_mode}"
+        unrelated = f"unrelated_probe_{first_mode}"
+        pattern = f"{stream}.*"
+        excluded = f"!{pattern}"
+        first_flags = ["--exclude"] if first_mode == "exclude" else []
+        second_flags = [] if first_mode == "exclude" else ["--exclude"]
+        first = cli_runner.invoke(cli, [*base_args, *first_flags, stream, "*"])
+        assert_cli_runner(first)
+        assert "overridden" not in first.stderr
+
+        other = cli_runner.invoke(cli, [*base_args, *second_flags, unrelated, "*"])
+        assert_cli_runner(other)
+        assert "overridden" not in other.stderr
+
+        second = cli_runner.invoke(cli, [*base_args, *second_flags, stream, "*"])
+        assert_cli_runner(second)
+        assert f"Selection '{pattern}' is overridden by '{excluded}'." in second.stderr
+
+        config = cli_runner.invoke(cli, ["config", "print", "--extras", tap.name])
+        assert_cli_runner(config)
+        assert {pattern, excluded} <= set(json.loads(config.stdout)["_select"])
+
+        removed = cli_runner.invoke(
+            cli,
+            [*base_args, "--rm", "--exclude", stream, "*"],
+        )
+        assert_cli_runner(removed)
+        assert "overridden" not in removed.stderr
+
+    @pytest.mark.parametrize(
+        ("existing", "args", "added", "warning"),
+        (
+            (
+                "orders",
+                ("--exclude", "orders"),
+                "!orders.*",
+                "'orders' is overridden by '!orders.*'",
+            ),
+            (
+                "!orders",
+                ("orders",),
+                "orders.*",
+                "'orders.*' is overridden by '!orders'",
+            ),
+            ("orders", ("orders",), "orders.*", None),
+            ("!orders", ("!orders",), "!orders.*", None),
+            ("!orders.id", ("orders",), "orders.*", None),
+        ),
+    )
+    @pytest.mark.usefixtures("project")
+    def test_select_against_configured_rule(
+        self,
+        cli_runner: MeltanoCliRunner,
+        tap: ProjectPlugin,
+        existing: str,
+        args: tuple[str, ...],
+        added: str,
+        warning: str | None,
+    ) -> None:
+        configured = cli_runner.invoke(
+            cli, ["config", "set", tap.name, "_select", json.dumps([existing])]
+        )
+        assert_cli_runner(configured)
+
+        result = cli_runner.invoke(cli, ["select", tap.name, *args])
+        assert_cli_runner(result)
+        if warning is None:
+            assert "overridden" not in result.stderr
+        else:
+            assert warning in result.stderr
+
+        config = cli_runner.invoke(cli, ["config", "print", "--extras", tap.name])
+        assert_cli_runner(config)
+        assert json.loads(config.stdout)["_select"] == [existing, added]
+
     @pytest.mark.parametrize(
         "environment",
         (
