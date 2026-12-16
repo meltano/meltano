@@ -241,8 +241,18 @@ class SingerTap(SingerPlugin):
         if exec_args:
             return
 
-        with suppress(PluginLacksCapabilityError):
+        try:
             await self.look_up_state(plugin_invoker)
+        except PluginLacksCapabilityError:
+            # Only worth flagging inside a pipeline, where state would be used
+            elt_context = plugin_invoker.context
+            if getattr(elt_context, "job", None):
+                logger.warning(
+                    "Extractor %r does not advertise the `state` capability, "
+                    "so state from previous runs will not be passed to it and "
+                    "incremental replication will not resume from a bookmark",
+                    self.name,
+                )
 
     async def look_up_state(
         self,
