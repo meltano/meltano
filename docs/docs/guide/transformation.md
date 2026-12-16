@@ -1,6 +1,7 @@
 ---
-title: Transform Data
-description: Transform your data with dbt
+title: Transform Data with dbt
+sidebar_label: Transform Data
+description: "Transform data in your warehouse with dbt and Meltano: install an adapter-specific dbt plugin, configure each environment and run models in your pipelines."
 layout: doc
 sidebar_position: 5
 ---

@@ -1,6 +1,7 @@
 ---
-title: Jobs
-description: Meltano Cloud jobs resource reference documentation
+title: Jobs API
+sidebar_label: Jobs
+description: "Meltano Cloud API reference for jobs: list a workspace's or pipeline's jobs, create a job from a pipeline, view its status and logs, and stop or delete it."
 sidebar_position: 19
 ---
 

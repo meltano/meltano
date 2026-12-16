@@ -1,6 +1,7 @@
 ---
-title: Replicate Data
-description: Learn how to extract and load data using Meltano and Singer taps and targets
+title: Extract and Load Data
+sidebar_label: Replicate Data
+description: "Extract and load data with Meltano: configure Singer taps and targets, select streams and properties, choose replication methods and manage incremental state."
 layout: doc
 sidebar_position: 4
 ---

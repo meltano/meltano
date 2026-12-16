@@ -1,6 +1,7 @@
 ---
-title: API Development
-description: Contribute to the Meltano API.
+title: Meltano API Development
+sidebar_label: API Development
+description: "Contribute to the Meltano API, the Flask-based backend of Meltano: set up a development project, debug your code and follow the V2 API design guidelines."
 layout: doc
 sidebar_position: 10
 sidebar_class_name: hidden

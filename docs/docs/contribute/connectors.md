@@ -1,6 +1,7 @@
 ---
-title: "Connectors"
-description: Details the Meltano Connector Quality Standards
+title: Connector Quality Standards
+sidebar_label: "Connectors"
+description: "How Meltano rates connectors: what Gold, Silver and Bronze quality mean, who maintains each connector, and which ones are ready for production."
 layout: doc
 sidebar_position: 5
 sidebar_class_name: hidden

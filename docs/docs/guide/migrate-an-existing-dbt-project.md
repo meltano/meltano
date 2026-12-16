@@ -1,6 +1,6 @@
 ---
 title: Migrate an Existing dbt Project
-description: Learn how to import an existing dbt project into your Meltano project.
+description: "Move an existing dbt project into Meltano: add the dbt transformer for your adapter, bring across your models and profiles, and test the connection."
 layout: doc
 sidebar_position: 25
 ---

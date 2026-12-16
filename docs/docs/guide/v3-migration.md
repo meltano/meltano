@@ -1,6 +1,6 @@
 ---
 title: Meltano 3.0 Migration Guide
-description: Migrate existing "v2" projects to the latest version of Meltano
+description: "Upgrade a Meltano v2 project to Meltano 3.0: recommended migration steps, changed behavior such as required plugin lock files, and features that were removed."
 layout: doc
 sidebar_position: 21
 ---

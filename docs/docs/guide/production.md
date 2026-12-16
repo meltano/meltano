@@ -1,6 +1,7 @@
 ---
-title: Deployment in Production
-description: Learn how to deploy your ELT pipelines in production.
+title: Deploy Meltano to Production
+sidebar_label: Deployment in Production
+description: "Deploy Meltano ELT pipelines to production: install your project and plugins, store state and logs, manage secrets and configuration, and run pipelines."
 layout: doc
 sidebar_position: 9
 ---
