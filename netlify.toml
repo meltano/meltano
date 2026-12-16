@@ -643,6 +643,11 @@
   status = 301
 
 [[redirects]]
+  from = "/contribute/api"
+  to = "/contribute"
+  status = 301
+
+[[redirects]]
   from = "/reference/ui"
   to = "/guide/troubleshooting"
   status = 301
