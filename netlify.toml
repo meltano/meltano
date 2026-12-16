@@ -343,7 +343,7 @@
 
 [[redirects]]
   from = "/cloud/*"
-  to = "https://docs.arch.dev/"
+  to = "/meltano-cloud/cloud-overview"
   status = 301
   force = true
 
