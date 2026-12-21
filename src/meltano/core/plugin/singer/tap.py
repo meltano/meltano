@@ -300,7 +300,7 @@ class SingerTap(SingerPlugin):
             project=elt_context.project,
             session=elt_context.session,  # ty:ignore[invalid-argument-type]
             job_name=elt_context.job.job_name,
-            loader=elt_context.loader_plugin,
+            loader=elt_context.loader.plugin,  # type: ignore[union-attr]  # ty:ignore[unresolved-attribute]
         ):
             with state_path.open("w") as state_file:
                 json.dump(state, state_file, indent=2)

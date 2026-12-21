@@ -149,11 +149,6 @@ class ELTContext(ELContextProtocol):
         self.run_id = run_id
 
     @property
-    def loader_plugin(self) -> ProjectPlugin | None:
-        """The loader of the pipeline."""
-        return self.loader.plugin if self.loader else None
-
-    @property
     def elt_run_dir(self) -> Path | None:
         """ELT run directory."""
         if self.job:

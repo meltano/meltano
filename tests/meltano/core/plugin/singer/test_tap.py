@@ -125,12 +125,14 @@ class TestSingerTap:
         session,
         plugin_invoker_factory,
         elt_context_builder,
+        target,
         monkeypatch,
     ) -> None:
         job = Job(job_name="pytest_test_runner")
         elt_context = (
             elt_context_builder.with_session(session)
             .with_extractor(subject.name)
+            .with_loader(target.name)
             .with_job(job)
             .context()
         )
