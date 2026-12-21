@@ -104,8 +104,8 @@ class StateService:
         """
         logger.info("Reading state from %s", self.state_store_manager.label)
         return {
-            state_id: self.get_state(state_id)
-            for state_id in self.state_store_manager.get_state_ids(state_id_pattern)
+            state.state_id: json.loads(state.json_merged())
+            for state in self.state_store_manager.get_all(state_id_pattern)
         }
 
     def _get_or_create_job(self, job: Job | str) -> Job:

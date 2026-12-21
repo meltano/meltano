@@ -101,6 +101,7 @@ class StubPlugins:
         self.store: dict[str, dict] = {}
         self.error: str | None = None
         self.log: str | None = None
+        self.reads = 0
 
     async def create_subprocess_exec(
         self,
@@ -129,6 +130,7 @@ class StubPlugins:
             return StubProcess(returncode=1, error=self.error or "Read stdin")
 
         if options.read_state:
+            self.reads += 1
             return StubProcess(
                 [*([self.log] if self.log else []), json.dumps(self.store)]
             )
@@ -272,6 +274,28 @@ class TestLoaderStateStoreManager:
         assert [s.state_id for s in manager.get_all("prod:*")] == [
             "prod:tap-a-to-target",
         ]
+
+    def test_list_state_reads_loader_once(
+        self,
+        project_function: Project,
+        manager: StateStoreManager,
+        stubs: StubPlugins,
+    ) -> None:
+        manager.set_all(
+            [
+                _state("dev:tap-a-to-target", {"a": {}}),
+                _state("dev:tap-b-to-target", {"b": {}}),
+            ],
+        )
+
+        with StateService(project_function) as state_service:
+            states = state_service.list_state()
+
+        assert states == {
+            "dev:tap-a-to-target": {"singer_state": {"bookmarks": {"a": {}}}},
+            "dev:tap-b-to-target": {"singer_state": {"bookmarks": {"b": {}}}},
+        }
+        assert stubs.reads == 1
 
     def test_clear(self, manager: StateStoreManager) -> None:
         manager.set_all(
