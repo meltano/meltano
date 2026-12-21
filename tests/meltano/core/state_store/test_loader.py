@@ -3,6 +3,7 @@ from __future__ import annotations
 import argparse
 import asyncio
 import json
+import platform
 import typing as t
 from pathlib import Path
 
@@ -376,6 +377,10 @@ class TestLoaderStateWithConfiguredBackend:
         with StateService(project_function) as state_service:
             assert state_service.get_state(STATE_ID) == {}
 
+    @pytest.mark.skipif(
+        platform.system() == "Windows",
+        reason="ELT is not supported on Windows",
+    )
     def test_el_keeps_state_in_loader(
         self,
         cli_runner: MeltanoCliRunner,
