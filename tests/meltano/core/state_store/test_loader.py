@@ -401,6 +401,19 @@ class TestLoaderStateWithConfiguredBackend:
 
         assert json.loads(state_path.read_text()) == {STATE_ID: configured_state}
 
+    def test_state_command_names_loader(self, cli_runner: MeltanoCliRunner) -> None:
+        result = cli_runner.invoke(cli, ["state", "list"])
+        assert result.exit_code == 0, result.output
+        assert "Loaders target-stub keep the state" in result.stderr
+
+
+@requires_posix_shell
+@pytest.mark.usefixtures("manager")
+def test_state_command_skips_backend_loader(cli_runner: MeltanoCliRunner) -> None:
+    result = cli_runner.invoke(cli, ["state", "list"])
+    assert result.exit_code == 0, result.output
+    assert "keep the state of their own pipelines" not in result.stderr
+
 
 def test_loader_without_state_capability(
     project_function: Project,

@@ -25,6 +25,7 @@ from datetime import timezone as tz
 from functools import partial, reduce
 from operator import xor
 from pathlib import Path
+from urllib.parse import urlparse
 
 import click
 import structlog
@@ -34,7 +35,9 @@ from meltano.cli.utils import CliEnvironmentBehavior, InstrumentedCmd, Instrumen
 from meltano.core.block.block_parser import BlockParser
 from meltano.core.db import project_engine
 from meltano.core.job import Payload
+from meltano.core.plugin import PluginType
 from meltano.core.state_service import InvalidJobStateError, StateService
+from meltano.core.state_store.loader import LOADER
 
 if sys.version_info >= (3, 12):
     from typing import override  # noqa: ICN003
@@ -140,6 +143,20 @@ def meltano_state(project: Project, ctx: click.Context) -> None:
     _, sessionmaker = project_engine(project)
     session = sessionmaker(future=True)
     ctx.obj[STATE_SERVICE_KEY] = ctx.with_resource(StateService(project, session))
+
+    backend_uri = urlparse(project.settings.get("state_backend.uri"))
+    if state_loaders := [
+        loader.name
+        for loader in project.plugins.get_plugins_of_type(PluginType.LOADERS)
+        if "state" in loader.capabilities
+        and not (backend_uri.scheme == LOADER and backend_uri.netloc == loader.name)
+    ]:
+        logger.info(
+            "Loaders %s keep the state of their own pipelines, which `meltano state` "
+            "does not read. To work on that state, set `state_backend.uri` to "
+            "`loader://<loader name>`.",
+            ", ".join(state_loaders),
+        )
 
 
 @meltano_state.command(cls=InstrumentedCmd, name="list")
