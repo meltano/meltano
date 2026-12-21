@@ -45,6 +45,7 @@ if t.TYPE_CHECKING:
 
     from sqlalchemy.orm import Session
 
+    from meltano.core.plugin.project_plugin import ProjectPlugin
     from meltano.core.plugin_invoker import PluginInvoker
     from meltano.core.project import Project
 
@@ -299,6 +300,7 @@ class SingerTap(SingerPlugin):
             project=elt_context.project,
             session=elt_context.session,  # ty:ignore[invalid-argument-type]
             job_name=elt_context.job.job_name,
+            loader=elt_context.loader_plugin,
         ):
             with state_path.open("w") as state_file:
                 json.dump(state, state_file, indent=2)
@@ -311,6 +313,7 @@ class SingerTap(SingerPlugin):
         project: Project,
         session: Session,
         job_name: str,
+        loader: ProjectPlugin | None = None,
     ) -> dict | None:
         """Get the state for the given job.
 
@@ -318,11 +321,16 @@ class SingerTap(SingerPlugin):
             project: the project
             session: the session
             job_name: the job name
+            loader: the loader of the pipeline
 
         Returns:
             the state for the given job
         """
-        with StateService(project=project, session=session) as state_service:
+        with StateService(
+            project=project,
+            session=session,
+            loader=loader,
+        ) as state_service:
             try:
                 state = state_service.get_state(job_name)
             except Exception as err:  # pragma: no cover

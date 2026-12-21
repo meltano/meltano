@@ -14,6 +14,7 @@ import structlog
 from meltano.cli import cli
 from meltano.core.plugin import PluginType
 from meltano.core.plugin.project_plugin import ProjectPlugin
+from meltano.core.state_service import StateService
 from meltano.core.state_store import (
     MeltanoState,
     state_store_manager_from_project_settings,
@@ -260,15 +261,25 @@ TAP_OUTPUT = [
         "key_properties": ["id"],
     },
     {"type": "RECORD", "stream": "users", "record": {"id": 1}},
-    {"type": "STATE", "value": {"bookmarks": {"users": {"id": 1}}}},
 ]
+TAP_STATE = {"bookmarks": {"users": {"id": 1}}}
 
 
 @pytest.fixture
 def tap_fake(project_function: Project, tmp_path: Path) -> ProjectPlugin:
+    # The tap emits the state that it receives, or `TAP_STATE` if it gets none.
     executable = tmp_path / "tap-fake"
     lines = "\n".join(json.dumps(message) for message in TAP_OUTPUT)
-    executable.write_text(f"#!/bin/sh\ncat <<'EOF'\n{lines}\nEOF\n")
+    executable.write_text(
+        "#!/bin/sh\n"
+        f"state='{json.dumps(TAP_STATE)}'\n"
+        "while [ $# -gt 0 ]; do\n"
+        '  [ "$1" = --state ] && state=$(tr -d "\\n" < "$2")\n'
+        "  shift\n"
+        "done\n"
+        f"cat <<'EOF'\n{lines}\nEOF\n"
+        """printf '{"type": "STATE", "value": %s}\\n' "$state"\n""",
+    )
     executable.chmod(0o755)
     return project_function.plugins.add_to_file(
         ProjectPlugin(
@@ -319,6 +330,76 @@ class TestLoaderStateInRun:
                 "bookmarks": {"users": {"id": 1}, "orders": {"id": 7}},
             },
         }
+
+
+STATE_ID = "dev:tap-fake-to-target-stub"
+
+
+@pytest.fixture
+def stub_loader(
+    project_function: Project,
+    stub_executable: Path,
+    state_path: Path,
+) -> ProjectPlugin:
+    return _add_loader(
+        project_function,
+        stub_executable,
+        capabilities=["state"],
+        config={"state_path": str(state_path)},
+    )
+
+
+@requires_posix_shell
+@pytest.mark.usefixtures("tap_fake", "stub_loader")
+class TestLoaderStateWithConfiguredBackend:
+    def test_run_keeps_state_in_loader(
+        self,
+        cli_runner: MeltanoCliRunner,
+        project_function: Project,
+        state_path: Path,
+    ) -> None:
+        result = cli_runner.invoke(cli, ["run", "tap-fake", "target-stub"])
+        assert result.exit_code == 0, result.output
+
+        assert json.loads(state_path.read_text()) == {STATE_ID: TAP_STATE}
+        with StateService(project_function) as state_service:
+            assert state_service.get_state(STATE_ID) == {}
+
+    def test_el_keeps_state_in_loader(
+        self,
+        cli_runner: MeltanoCliRunner,
+        state_path: Path,
+    ) -> None:
+        result = cli_runner.invoke(
+            cli,
+            ["el", "tap-fake", "target-stub", "--state-id", "el-state"],
+        )
+        assert result.exit_code == 0, result.output
+
+        assert json.loads(state_path.read_text()) == {"el-state": TAP_STATE}
+
+    def test_run_continues_from_configured_backend(
+        self,
+        cli_runner: MeltanoCliRunner,
+        state_path: Path,
+    ) -> None:
+        configured_state = {"bookmarks": {"orders": {"id": 7}}}
+        result = cli_runner.invoke(
+            cli,
+            [
+                "state",
+                "set",
+                "--force",
+                STATE_ID,
+                json.dumps({"singer_state": configured_state}),
+            ],
+        )
+        assert result.exit_code == 0, result.output
+
+        result = cli_runner.invoke(cli, ["run", "tap-fake", "target-stub"])
+        assert result.exit_code == 0, result.output
+
+        assert json.loads(state_path.read_text()) == {STATE_ID: configured_state}
 
 
 def test_loader_without_state_capability(

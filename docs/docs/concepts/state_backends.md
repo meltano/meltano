@@ -224,18 +224,32 @@ If credentials are not provided via any of the above settings, Meltano will use 
 
 A loader that declares the [`state` capability](/reference/plugin-definition-syntax#state-capability) can store state in its own destination, such as a table in the data warehouse.
 This needs no extra package or connection settings, because Meltano runs the loader with its own configuration to read and write state.
+Meltano passes `--state-namespace meltano` to the loader, so a SQL loader keeps the state in a `meltano` schema.
 
-To store state through a loader, set the `state_backend.uri` setting to `loader://<loader name>`:
+#### State of the loader pipelines
+
+In `meltano run`, `meltano el` and `meltano elt`, a loader that declares the `state` capability keeps the state of its own pipelines, whatever the `state_backend.uri` setting is.
+The configured state backend keeps the state of the pipelines into other loaders.
+
+Meltano passes `--state-id <state ID>` to the loader, and the loader writes the state after it loads the records that the state covers.
+A run that merges state, such as a run with `--full-refresh` or `--state-strategy merge`, does not pass `--state-id`: Meltano merges the state and writes it through the loader once, at the end of the run.
+To replace the stored state in a full refresh, run with `--full-refresh --state-strategy overwrite`.
+
+When the loader has no state for a pipeline, the run reads it from the configured state backend.
+So a pipeline continues from its last state when its loader starts to declare the `state` capability.
+
+`meltano state` commands use the configured state backend only, so they do not read or change the state that a loader keeps for its own pipelines.
+To remove `state` from the capabilities of a loader, so that its pipelines use the configured state backend, override `capabilities` for the loader in `meltano.yml`.
+
+#### Loader as the configured state backend
+
+To keep the state of all pipelines in one loader, and to use `meltano state` commands on that state, set the `state_backend.uri` setting to `loader://<loader name>`:
 
 ```bash
 meltano config set meltano state_backend.uri loader://target-snowflake
 ```
 
-Meltano passes `--state-namespace meltano` to the loader, so a SQL loader keeps the state in a `meltano` schema.
 The loader stores the Singer state of each state ID, so `meltano state get` and `meltano state set` work as with any other backend.
-
-During `meltano run`, Meltano passes `--state-id <state ID>` to the loader when the loader is the state backend, and the loader writes the state after it loads the records that the state covers.
-A run that merges state, such as a run with `--full-refresh` or `--state-strategy merge`, does not pass `--state-id`: Meltano merges the state and writes it through the loader once, at the end of the run.
 
 This backend does not lock state.
 Meltano already refuses to start a pipeline while another run of the same pipeline is in progress.

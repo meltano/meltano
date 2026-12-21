@@ -24,6 +24,7 @@ from meltano.core.job_state import SINGER_STATE_KEY
 from meltano.core.project import Project
 from meltano.core.state_store import (
     MeltanoState,
+    state_store_manager_for_loader,
     state_store_manager_from_project_settings,
 )
 
@@ -32,6 +33,7 @@ if t.TYPE_CHECKING:
 
     from sqlalchemy.orm import Session
 
+    from meltano.core.plugin.project_plugin import ProjectPlugin
     from meltano.core.state_store.base import StateStoreManager
 
 logger = structlog.getLogger(__name__)
@@ -51,7 +53,12 @@ class StateService:
     Currently only manages Singer state for Extract and Load jobs.
     """
 
-    def __init__(self, project: Project | None = None, session: Session | None = None):
+    def __init__(
+        self,
+        project: Project | None = None,
+        session: Session | None = None,
+        loader: ProjectPlugin | None = None,
+    ):
         """Create a StateService object.
 
         Args:
@@ -60,9 +67,11 @@ class StateService:
                 The caller is responsible for managing the session lifecycle;
                 closing the ``StateService`` only closes the state store
                 manager, not the session.
+            loader: the loader of the pipeline, if the state is that of a run.
         """
         self.project = project or Project.find()
         self.session = session
+        self.loader = loader
         self._state_store_manager: StateStoreManager | None = None
 
     def __enter__(self) -> Self:
@@ -130,9 +139,17 @@ class StateService:
             StateStoreManager instance.
         """
         if not self._state_store_manager:
-            self._state_store_manager = state_store_manager_from_project_settings(
-                self.project.settings,
-                self.session,
+            self._state_store_manager = (
+                state_store_manager_for_loader(
+                    self.project.settings,
+                    self.loader,
+                    self.session,
+                )
+                if self.loader
+                else state_store_manager_from_project_settings(
+                    self.project.settings,
+                    self.session,
+                )
             )
         return self._state_store_manager
 

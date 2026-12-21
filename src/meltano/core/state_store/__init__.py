@@ -25,6 +25,7 @@ else:
 if t.TYPE_CHECKING:
     from sqlalchemy.orm import Session
 
+    from meltano.core.plugin.project_plugin import ProjectPlugin
     from meltano.core.project_settings_service import ProjectSettingsService
 
 if sys.version_info >= (3, 12):
@@ -38,6 +39,7 @@ __all__ = [
     "MeltanoState",
     "StateBackend",
     "StateStoreManager",
+    "state_store_manager_for_loader",
     "state_store_manager_from_project_settings",
 ]
 
@@ -140,6 +142,40 @@ def state_store_manager_from_project_settings(
             settings=settings_service,
             namespace=SCHEME_TO_NAMESPACE.get(scheme, scheme),
         )
+    )
+
+
+def state_store_manager_for_loader(
+    settings_service: ProjectSettingsService,
+    loader: ProjectPlugin,
+    session: Session | None = None,
+) -> StateStoreManager:
+    """Return the StateStoreManager for the state of a pipeline into a loader.
+
+    A loader that declares the `state` capability keeps the state of its own
+    pipelines. A pipeline that the loader has no state for reads it from the
+    configured backend, so a loader that starts to keep state continues from it.
+
+    Args:
+        settings_service: the settings service to use
+        loader: the loader of the pipeline
+        session: the session to use if using default systemdb state backend
+
+    Returns:
+        The relevant StateStoreManager instance.
+    """
+    configured = state_store_manager_from_project_settings(settings_service, session)
+    if "state" not in loader.capabilities or (
+        isinstance(configured, LoaderStateStoreManager)
+        and configured.loader.name == loader.name
+    ):
+        return configured
+
+    return LoaderStateStoreManager(
+        project=settings_service.project,
+        loader_name=loader.name,
+        session=session or project_engine(settings_service.project)[1](),
+        fallback=configured,
     )
 
 

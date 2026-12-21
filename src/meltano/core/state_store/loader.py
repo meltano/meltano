@@ -69,19 +69,28 @@ class LoaderStateStoreManager(StateStoreManager):
     state of each state ID, so this backend keeps no partial state.
     """
 
-    def __init__(self, *, project: Project, loader_name: str, session: Session):
+    def __init__(
+        self,
+        *,
+        project: Project,
+        loader_name: str,
+        session: Session,
+        fallback: StateStoreManager | None = None,
+    ):
         """Initialize the manager.
 
         Args:
             project: The project that holds the loader.
             loader_name: The name of the loader that stores the state.
             session: The system database session, to read the loader settings.
+            fallback: The backend to read a state from when the loader has none.
 
         Raises:
             LoaderStateError: If the loader does not declare the `state` capability.
         """
         self.project = project
         self.session = session
+        self.fallback = fallback
         self.loader = project.plugins.find_plugin(
             loader_name,
             plugin_type=PluginType.LOADERS,
@@ -107,9 +116,9 @@ class LoaderStateStoreManager(StateStoreManager):
 
     @override
     def get(self, state_id: str) -> MeltanoState | None:
-        if (state := self._read_states().get(state_id)) is None:
-            return None
-        return _meltano_state(state_id, state)
+        if (state := self._read_states().get(state_id)) is not None:
+            return _meltano_state(state_id, state)
+        return self.fallback.get(state_id) if self.fallback else None
 
     @override
     def delete(self, state_id: str) -> None:
@@ -139,6 +148,11 @@ class LoaderStateStoreManager(StateStoreManager):
         state_ids = self._read_states()
         self._write_states({state_id: {} for state_id in state_ids})
         return len(state_ids)
+
+    @override
+    def close(self) -> None:
+        if self.fallback:
+            self.fallback.close()
 
     @override
     @contextmanager

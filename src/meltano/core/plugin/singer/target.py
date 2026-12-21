@@ -6,7 +6,6 @@ import json
 import sys
 import typing as t
 from datetime import datetime, timezone
-from urllib.parse import urlparse
 
 from structlog.stdlib import get_logger
 
@@ -18,7 +17,7 @@ from meltano.core.state_service import (
     StatePersistenceError,
     StateService,
 )
-from meltano.core.state_store.loader import LOADER, STATE_NAMESPACE
+from meltano.core.state_store.loader import STATE_NAMESPACE, LoaderStateStoreManager
 
 from . import PluginType, SingerPlugin
 
@@ -175,8 +174,8 @@ class SingerTarget(SingerPlugin):
     def stored_state_id(self, plugin_invoker: PluginInvoker) -> str | None:
         """Get the ID of the state that the target stores itself.
 
-        The target stores the state when it is the state backend of the project,
-        and the run replaces the state rather than merging it.
+        The target stores the state of its pipeline when it declares the `state`
+        capability, and the run replaces the state rather than merging it.
 
         Args:
             plugin_invoker: PluginInvoker running this target.
@@ -188,14 +187,7 @@ class SingerTarget(SingerPlugin):
         if not elt_context or not elt_context.job or elt_context.should_merge_states():
             return None
 
-        state_backend_uri = urlparse(
-            plugin_invoker.project.settings.get("state_backend.uri"),
-        )
-        if (
-            state_backend_uri.scheme == LOADER
-            and state_backend_uri.netloc == plugin_invoker.plugin.name
-            and "state" in plugin_invoker.capabilities
-        ):
+        if "state" in plugin_invoker.capabilities:
             return elt_context.job.job_name
         return None
 
@@ -274,16 +266,20 @@ class SingerTarget(SingerPlugin):
             else Payload.STATE
         )
 
-        # A loader backend starts a process for each write, so write once per run.
-        state_backend_uri = urlparse(
-            plugin_invoker.project.settings.get("state_backend.uri"),
+        state_service = StateService(
+            plugin_invoker.project,
+            elt_context.session,
+            loader=plugin_invoker.plugin,
         )
+        # A loader backend starts a process for each write, so write once per run.
+        defer = isinstance(state_service.state_store_manager, LoaderStateStoreManager)
         plugin_invoker.add_output_handler(
             plugin_invoker.StdioSource.STDOUT,
             BookmarkWriter(
                 elt_context.job,
                 elt_context.session,
                 payload_flag,
-                defer=state_backend_uri.scheme == LOADER,
+                state_service,
+                defer=defer,
             ),
         )
