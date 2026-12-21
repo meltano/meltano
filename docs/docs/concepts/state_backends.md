@@ -235,7 +235,7 @@ Meltano passes `--state-namespace meltano` to the loader, so a SQL loader keeps 
 The loader stores the Singer state of each state ID, so `meltano state get` and `meltano state set` work as with any other backend.
 
 During `meltano run`, Meltano passes `--state-id <state ID>` to the loader when the loader is the state backend, and the loader writes the state after it loads the records that the state covers.
-A run that merges state, such as a run with `--full-refresh` or `--state-strategy merge`, does not pass `--state-id`: Meltano merges the state and writes it through the loader instead.
+A run that merges state, such as a run with `--full-refresh` or `--state-strategy merge`, does not pass `--state-id`: Meltano merges the state and writes it through the loader once, at the end of the run.
 
 This backend does not lock state.
 Meltano already refuses to start a pipeline while another run of the same pipeline is in progress.

@@ -117,6 +117,34 @@ class TestBookmarkWriter:
         assert state_service.get_state(job.job_name) == existing_state
 
     @pytest.mark.asyncio
+    async def test_deferred_writeline(self, session: Session) -> None:
+        existing_state = {"singer_state": {"foo": "bar"}}
+        state_service = StateService(session=session)
+
+        job = Job(job_name="pytest_test_runner", payload=existing_state)
+        job.save(session)
+        state_service.add_state(job, json.dumps(existing_state))
+
+        writer = BookmarkWriter(
+            job,
+            session,
+            state_service=state_service,
+            payload_flag=Payload.STATE,
+            defer=True,
+        )
+        writer.writeline('{"qux": "quux"}')
+        writer.writeline('{"qux": "corge"}')
+        writer.writeline("{}")
+
+        assert state_service.get_state(job.job_name) == existing_state
+
+        writer.close()
+
+        assert state_service.get_state(job.job_name) == {
+            "singer_state": {"qux": "corge"},
+        }
+
+    @pytest.mark.asyncio
     async def test_writeline_raises_on_state_backend_failure(
         self,
         session: Session,
