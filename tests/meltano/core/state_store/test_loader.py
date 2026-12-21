@@ -11,6 +11,7 @@ from pathlib import Path
 import pytest
 import structlog
 
+from meltano.cli import cli
 from meltano.core.plugin import PluginType
 from meltano.core.plugin.project_plugin import ProjectPlugin
 from meltano.core.state_store import (
@@ -20,6 +21,7 @@ from meltano.core.state_store import (
 from meltano.core.state_store.loader import LoaderStateError
 
 if t.TYPE_CHECKING:
+    from fixtures.cli import MeltanoCliRunner
     from meltano.core.project import Project
     from meltano.core.state_store import StateStoreManager
 
@@ -248,6 +250,75 @@ class TestLoaderStateStoreManager:
             os.dup2(original_stdin, 0)
             os.close(read_fd)
             os.close(original_stdin)
+
+
+TAP_OUTPUT = [
+    {
+        "type": "SCHEMA",
+        "stream": "users",
+        "schema": {"properties": {"id": {"type": "integer"}}},
+        "key_properties": ["id"],
+    },
+    {"type": "RECORD", "stream": "users", "record": {"id": 1}},
+    {"type": "STATE", "value": {"bookmarks": {"users": {"id": 1}}}},
+]
+
+
+@pytest.fixture
+def tap_fake(project_function: Project, tmp_path: Path) -> ProjectPlugin:
+    executable = tmp_path / "tap-fake"
+    lines = "\n".join(json.dumps(message) for message in TAP_OUTPUT)
+    executable.write_text(f"#!/bin/sh\ncat <<'EOF'\n{lines}\nEOF\n")
+    executable.chmod(0o755)
+    return project_function.plugins.add_to_file(
+        ProjectPlugin(
+            PluginType.EXTRACTORS,
+            "tap-fake",
+            namespace="tap_fake",
+            executable=str(executable),
+            capabilities=["state"],
+        ),
+    )
+
+
+@requires_posix_shell
+@pytest.mark.usefixtures("tap_fake")
+class TestLoaderStateInRun:
+    def test_run_stores_state(
+        self,
+        cli_runner: MeltanoCliRunner,
+        manager: StateStoreManager,
+    ) -> None:
+        result = cli_runner.invoke(cli, ["run", "tap-fake", "target-stub"])
+        assert result.exit_code == 0, result.output
+        assert "Incremental state has been updated" not in result.stderr
+
+        state = manager.get("dev:tap-fake-to-target-stub")
+        assert state is not None
+        assert state.completed_state == {
+            "singer_state": {"bookmarks": {"users": {"id": 1}}},
+        }
+
+    def test_merge_run_keeps_other_bookmarks(
+        self,
+        cli_runner: MeltanoCliRunner,
+        manager: StateStoreManager,
+    ) -> None:
+        manager.set(_state("dev:tap-fake-to-target-stub", {"orders": {"id": 7}}))
+
+        result = cli_runner.invoke(
+            cli,
+            ["run", "--full-refresh", "tap-fake", "target-stub"],
+        )
+        assert result.exit_code == 0, result.output
+
+        state = manager.get("dev:tap-fake-to-target-stub")
+        assert state is not None
+        assert state.completed_state == {
+            "singer_state": {
+                "bookmarks": {"users": {"id": 1}, "orders": {"id": 7}},
+            },
+        }
 
 
 def test_loader_without_state_capability(

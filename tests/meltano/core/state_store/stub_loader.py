@@ -13,6 +13,7 @@ def main() -> None:
     parser = argparse.ArgumentParser()
     parser.add_argument("--config", type=Path, required=True)
     parser.add_argument("--state-namespace")
+    parser.add_argument("--state-id")
     mode = parser.add_mutually_exclusive_group()
     mode.add_argument("--read-state", action="store_true")
     mode.add_argument("--write-state", type=Path)
@@ -36,6 +37,16 @@ def main() -> None:
                 store.pop(state_id, None)
         store_path.write_text(json.dumps(store))
         return
+
+    last_state = None
+    for line in sys.stdin:
+        message = json.loads(line)
+        if message["type"] == "STATE":
+            print(json.dumps(message["value"]), flush=True)  # noqa: T201
+            last_state = message["value"] or last_state
+    if args.state_id and last_state:
+        store[args.state_id] = last_state
+        store_path.write_text(json.dumps(store))
 
 
 if __name__ == "__main__":

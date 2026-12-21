@@ -6,6 +6,7 @@ import json
 import sys
 import typing as t
 from datetime import datetime, timezone
+from urllib.parse import urlparse
 
 from structlog.stdlib import get_logger
 
@@ -17,6 +18,7 @@ from meltano.core.state_service import (
     StatePersistenceError,
     StateService,
 )
+from meltano.core.state_store.loader import LOADER, STATE_NAMESPACE
 
 from . import PluginType, SingerPlugin
 
@@ -141,7 +143,37 @@ class SingerTarget(SingerPlugin):
         Returns:
             Command-line args for target
         """
-        return ["--config", plugin_invoker.files["config"]]
+        args: list[str | Path] = ["--config", plugin_invoker.files["config"]]
+        if state_id := self.stored_state_id(plugin_invoker):
+            args += ["--state-id", state_id, "--state-namespace", STATE_NAMESPACE]
+        return args
+
+    def stored_state_id(self, plugin_invoker: PluginInvoker) -> str | None:
+        """Get the ID of the state that the target stores itself.
+
+        The target stores the state when it is the state backend of the project,
+        and the run replaces the state rather than merging it.
+
+        Args:
+            plugin_invoker: PluginInvoker running this target.
+
+        Returns:
+            The state ID of the pipeline, or None if the target does not store it.
+        """
+        elt_context = plugin_invoker.context
+        if not elt_context or not elt_context.job or elt_context.should_merge_states():
+            return None
+
+        state_backend_uri = urlparse(
+            plugin_invoker.project.settings.get("state_backend.uri"),
+        )
+        if (
+            state_backend_uri.scheme == LOADER
+            and state_backend_uri.netloc == plugin_invoker.plugin.name
+            and "state" in plugin_invoker.capabilities
+        ):
+            return elt_context.job.job_name
+        return None
 
     @property
     @override
@@ -195,6 +227,9 @@ class SingerTarget(SingerPlugin):
         """
         elt_context = plugin_invoker.context
         if not elt_context or not elt_context.job or not elt_context.session:
+            return
+
+        if self.stored_state_id(plugin_invoker):
             return
 
         payload_flag = (
