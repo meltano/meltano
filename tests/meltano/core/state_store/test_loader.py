@@ -89,11 +89,6 @@ class StubProcess:
     async def communicate(self) -> tuple[bytes, bytes]:
         return await self.stdout.read(), await self.stderr.read()
 
-    def kill(self) -> None:
-        self.close()
-
-    terminate = kill
-
 
 class StubPlugins:
     """`tap-stub` and a `target-stub` loader that keeps its states in `store`.
