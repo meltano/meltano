@@ -700,6 +700,7 @@
                     "stream-maps",
                     "activate-version",
                     "batch",
+                    "state",
                     "soft-delete",
                     "hard-delete",
                     "datatype-failsafe",

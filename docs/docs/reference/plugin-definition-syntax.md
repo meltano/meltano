@@ -117,6 +117,7 @@ The capabilities vary by plugin type. Below are the capabilities organized by ty
 - [`stream-maps`](#stream-maps-capability)
 - [`activate-version`](#activate-version-capability)
 - [`batch`](#batch-capability)
+- [`state`](#state-capability)
 - [`soft-delete`](#soft-delete-capability)
 - [`hard-delete`](#hard-delete-capability)
 - [`datatype-failsafe`](#datatype-failsafe-capability)
@@ -149,9 +150,18 @@ Declares that the plugin can be run with the `--discover` CLI argument, which ge
 
 ### `state` capability
 
-Declares that the plugin is able to perform incremental processing using the `--state` CLI option.
+For extractors, declares that the plugin is able to perform incremental processing using the `--state` CLI option.
 
 Note: This capability must be declared in order to use incremental data replication.
+
+For loaders, declares that the plugin can store state in the destination. The loader must accept these CLI options:
+
+- `--state-namespace NAMESPACE`: the place in the destination that keeps the states, such as a schema. Meltano passes `meltano`.
+- `--state-id STATE_ID`: during a load, store the latest non-empty Singer state as the state of `STATE_ID`, after the records that the state covers are written.
+- `--read-state`: print all stored states on stdout as one JSON object, `{"<state ID>": <Singer state>}`, or `{}` when there are none. Then exit without loading data.
+- `--write-state PATH`: read a JSON file of the same form and store each state in it. A value of `{}` deletes the state of that ID. Then exit without loading data.
+
+`--read-state` and `--write-state` cannot be combined. In these modes, the loader reads nothing from stdin, prints nothing else on stdout, and exits with a non-zero code on an error. The loader stores the plain Singer state that the extractor emits. Meltano does not lock state, so the loader needs no lock.
 
 ### `about` capability
 
