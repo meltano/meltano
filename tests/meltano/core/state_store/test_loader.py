@@ -1,15 +1,12 @@
 from __future__ import annotations
 
+import argparse
+import asyncio
 import json
-import os
-import platform
-import shlex
-import sys
 import typing as t
 from pathlib import Path
 
 import pytest
-import structlog
 
 from meltano.cli import cli
 from meltano.core.plugin import PluginType
@@ -22,78 +19,187 @@ from meltano.core.state_store import (
 from meltano.core.state_store.loader import LoaderStateError
 
 if t.TYPE_CHECKING:
+    from collections.abc import Callable
+
     from fixtures.cli import MeltanoCliRunner
     from meltano.core.project import Project
     from meltano.core.state_store import StateStoreManager
 
-STUB_LOADER = Path(__file__).with_name("stub_loader.py")
-
-requires_posix_shell = pytest.mark.skipif(
-    platform.system() == "Windows",
-    reason="The test plugins are POSIX shell scripts",
-)
-
-
-@pytest.fixture
-def stub_executable(tmp_path: Path) -> Path:
-    executable = tmp_path / "target-stub"
-    command = shlex.join([sys.executable, str(STUB_LOADER)])
-    executable.write_text(f'#!/bin/sh\nexec {command} "$@"\n')
-    executable.chmod(0o755)
-    return executable
+TAP_OUTPUT = [
+    {
+        "type": "SCHEMA",
+        "stream": "users",
+        "schema": {"properties": {"id": {"type": "integer"}}},
+        "key_properties": ["id"],
+    },
+    {"type": "RECORD", "stream": "users", "record": {"id": 1}},
+]
+TAP_STATE = {"bookmarks": {"users": {"id": 1}}}
+STATE_ID = "dev:tap-stub-to-target-stub"
 
 
-def _add_loader(
+class StubProcess:
+    """A plugin process that runs in the test, with the API that Meltano uses."""
+
+    def __init__(
+        self,
+        output: t.Iterable[str] = (),
+        *,
+        returncode: int = 0,
+        error: str = "",
+        on_message: Callable[[dict], None] | None = None,
+        on_close: Callable[[], None] | None = None,
+    ) -> None:
+        self.returncode = returncode
+        self.stdout = asyncio.StreamReader()
+        self.stderr = asyncio.StreamReader()
+        self.stderr.feed_data(error.encode())
+        self.stderr.feed_eof()
+        for line in output:
+            self.emit(line)
+        # Meltano writes the Singer messages of the tap through `writeline`.
+        self.stdin = self
+        self.on_message = on_message
+        self.on_close = on_close
+        self.done = asyncio.Event()
+        if on_message is None:
+            self.close()
+
+    def emit(self, line: str) -> None:
+        self.stdout.feed_data(f"{line}\n".encode())
+
+    def writeline(self, line: str) -> None:
+        assert self.on_message
+        self.on_message(json.loads(line))
+
+    def close(self) -> None:
+        if self.on_close:
+            self.on_close()
+        self.stdout.feed_eof()
+        self.done.set()
+
+    async def wait_closed(self) -> None:
+        pass
+
+    async def wait(self) -> int:
+        await self.done.wait()
+        return self.returncode
+
+    async def communicate(self) -> tuple[bytes, bytes]:
+        return await self.stdout.read(), await self.stderr.read()
+
+    def kill(self) -> None:
+        self.close()
+
+    terminate = kill
+
+
+class StubPlugins:
+    """`tap-stub` and a `target-stub` loader that keeps its states in `store`.
+
+    The loader follows the contract of the `state` capability. It fails when it
+    gets the input of Meltano in a state mode, as a loader that reads stdin would.
+    """
+
+    def __init__(self) -> None:
+        self.store: dict[str, dict] = {}
+        self.error: str | None = None
+        self.log: str | None = None
+
+    async def create_subprocess_exec(
+        self,
+        executable: str,
+        *args: str | Path,
+        **kwargs: t.Any,
+    ) -> StubProcess:
+        parser = argparse.ArgumentParser()
+        parser.add_argument("--state", type=Path)
+        parser.add_argument("--state-id")
+        parser.add_argument("--read-state", action="store_true")
+        parser.add_argument("--write-state", type=Path)
+        options, _ = parser.parse_known_args([str(arg) for arg in args])
+
+        if executable == "tap-stub":
+            state = (
+                json.loads(options.state.read_text()) if options.state else TAP_STATE
+            )
+            messages = [*TAP_OUTPUT, {"type": "STATE", "value": state}]
+            return StubProcess(json.dumps(message) for message in messages)
+
+        state_mode = options.read_state or options.write_state
+        if self.error or (
+            state_mode and kwargs.get("stdin") is not asyncio.subprocess.DEVNULL
+        ):
+            return StubProcess(returncode=1, error=self.error or "Read stdin")
+
+        if options.read_state:
+            return StubProcess(
+                [*([self.log] if self.log else []), json.dumps(self.store)]
+            )
+
+        if options.write_state:
+            for state_id, state in json.loads(options.write_state.read_text()).items():
+                if state:
+                    self.store[state_id] = state
+                else:
+                    self.store.pop(state_id, None)
+            return StubProcess()
+
+        last_state: dict = {}
+
+        def on_message(message: dict) -> None:
+            nonlocal last_state
+            if message["type"] == "STATE":
+                process.emit(json.dumps(message["value"]))
+                last_state = message["value"] or last_state
+
+        def on_close() -> None:
+            if options.state_id and last_state:
+                self.store[options.state_id] = last_state
+
+        process = StubProcess(on_message=on_message, on_close=on_close)
+        return process
+
+
+def _add_plugin(
     project: Project,
-    executable: Path,
-    *,
+    plugin_type: PluginType,
+    name: str,
     capabilities: list[str],
-    config: dict[str, t.Any],
 ) -> ProjectPlugin:
     return project.plugins.add_to_file(
         ProjectPlugin(
-            PluginType.LOADERS,
-            "target-stub",
-            namespace="target_stub",
-            executable=str(executable),
+            plugin_type,
+            name,
+            namespace=name.replace("-", "_"),
+            executable=name,
             capabilities=capabilities,
-            settings=[{"name": "state_path"}],
-            config=config,
         ),
     )
 
 
 @pytest.fixture(autouse=True)
-def stdlib_structlog() -> t.Iterator[None]:
-    # The plugin logging hook reads the level of a stdlib logger.
-    original_config = structlog.get_config()
-    structlog.configure(
-        logger_factory=structlog.stdlib.LoggerFactory(),
-        wrapper_class=structlog.stdlib.BoundLogger,
-    )
-    try:
-        yield
-    finally:
-        structlog.configure(**original_config)
+def stubs(monkeypatch: pytest.MonkeyPatch) -> StubPlugins:
+    stubs = StubPlugins()
+    monkeypatch.setattr(asyncio, "create_subprocess_exec", stubs.create_subprocess_exec)
+    return stubs
 
 
 @pytest.fixture
-def state_path(tmp_path: Path) -> Path:
-    return tmp_path / "state.json"
+def target_stub(project_function: Project) -> ProjectPlugin:
+    return _add_plugin(project_function, PluginType.LOADERS, "target-stub", ["state"])
+
+
+@pytest.fixture
+def tap_stub(project_function: Project) -> ProjectPlugin:
+    return _add_plugin(project_function, PluginType.EXTRACTORS, "tap-stub", ["state"])
 
 
 @pytest.fixture
 def manager(
     project_function: Project,
-    stub_executable: Path,
-    state_path: Path,
+    target_stub: ProjectPlugin,  # noqa: ARG001
 ) -> t.Iterator[StateStoreManager]:
-    _add_loader(
-        project_function,
-        stub_executable,
-        capabilities=["state"],
-        config={"state_path": str(state_path)},
-    )
     project_function.settings.set(["state_backend", "uri"], "loader://target-stub")
     with state_store_manager_from_project_settings(project_function.settings) as m:
         yield m
@@ -107,7 +213,6 @@ def _state(state_id: str, bookmarks: dict[str, t.Any]) -> MeltanoState:
     )
 
 
-@requires_posix_shell
 class TestLoaderStateStoreManager:
     def test_set_and_get(self, manager: StateStoreManager) -> None:
         assert manager.get("dev:tap-to-target") is None
@@ -123,11 +228,11 @@ class TestLoaderStateStoreManager:
     def test_loader_stores_plain_singer_state(
         self,
         manager: StateStoreManager,
-        state_path: Path,
+        stubs: StubPlugins,
     ) -> None:
         manager.set(_state("dev:tap-to-target", {"users": {"id": 1}}))
 
-        assert json.loads(state_path.read_text()) == {
+        assert stubs.store == {
             "dev:tap-to-target": {"bookmarks": {"users": {"id": 1}}},
         }
 
@@ -198,113 +303,37 @@ class TestLoaderStateStoreManager:
 
     def test_loader_failure(
         self,
-        project_function: Project,
-        stub_executable: Path,
+        manager: StateStoreManager,
+        stubs: StubPlugins,
     ) -> None:
-        _add_loader(
-            project_function,
-            stub_executable,
-            capabilities=["state"],
-            config={},
-        )
-        project_function.settings.set(["state_backend", "uri"], "loader://target-stub")
-        manager = state_store_manager_from_project_settings(project_function.settings)
+        stubs.error = "Missing setting 'database'"
 
-        with pytest.raises(LoaderStateError, match="state_path"):
+        with pytest.raises(LoaderStateError, match="Missing setting 'database'"):
             manager.get("dev:tap-to-target")
 
     def test_loader_output_not_json(
         self,
-        project_function: Project,
-        tmp_path: Path,
+        manager: StateStoreManager,
+        stubs: StubPlugins,
     ) -> None:
-        executable = tmp_path / "target-stub"
-        executable.write_text("#!/bin/sh\necho 'Loading data'\n")
-        executable.chmod(0o755)
-        _add_loader(project_function, executable, capabilities=["state"], config={})
-        project_function.settings.set(["state_backend", "uri"], "loader://target-stub")
-        manager = state_store_manager_from_project_settings(project_function.settings)
+        stubs.log = "Loading data"
 
         with pytest.raises(LoaderStateError, match="printed state that is not JSON"):
             manager.get("dev:tap-to-target")
 
-    def test_loader_gets_no_stdin(
-        self,
-        project_function: Project,
-        tmp_path: Path,
-    ) -> None:
-        executable = tmp_path / "target-stub"
-        executable.write_text('#!/bin/sh\n[ -z "$(cat)" ] && echo "{}"\n')
-        executable.chmod(0o755)
-        _add_loader(project_function, executable, capabilities=["state"], config={})
-        project_function.settings.set(["state_backend", "uri"], "loader://target-stub")
-        manager = state_store_manager_from_project_settings(project_function.settings)
 
-        read_fd, write_fd = os.pipe()
-        os.write(write_fd, b"Data for Meltano")
-        os.close(write_fd)
-        original_stdin = os.dup(0)
-        os.dup2(read_fd, 0)
-        try:
-            assert manager.get("dev:tap-to-target") is None
-        finally:
-            os.dup2(original_stdin, 0)
-            os.close(read_fd)
-            os.close(original_stdin)
-
-
-TAP_OUTPUT = [
-    {
-        "type": "SCHEMA",
-        "stream": "users",
-        "schema": {"properties": {"id": {"type": "integer"}}},
-        "key_properties": ["id"],
-    },
-    {"type": "RECORD", "stream": "users", "record": {"id": 1}},
-]
-TAP_STATE = {"bookmarks": {"users": {"id": 1}}}
-
-
-@pytest.fixture
-def tap_fake(project_function: Project, tmp_path: Path) -> ProjectPlugin:
-    # The tap emits the state that it receives, or `TAP_STATE` if it gets none.
-    executable = tmp_path / "tap-fake"
-    lines = "\n".join(json.dumps(message) for message in TAP_OUTPUT)
-    executable.write_text(
-        "#!/bin/sh\n"
-        f"state='{json.dumps(TAP_STATE)}'\n"
-        "while [ $# -gt 0 ]; do\n"
-        '  [ "$1" = --state ] && state=$(tr -d "\\n" < "$2")\n'
-        "  shift\n"
-        "done\n"
-        f"cat <<'EOF'\n{lines}\nEOF\n"
-        """printf '{"type": "STATE", "value": %s}\\n' "$state"\n""",
-    )
-    executable.chmod(0o755)
-    return project_function.plugins.add_to_file(
-        ProjectPlugin(
-            PluginType.EXTRACTORS,
-            "tap-fake",
-            namespace="tap_fake",
-            executable=str(executable),
-            capabilities=["state"],
-        ),
-    )
-
-
-@requires_posix_shell
-@pytest.mark.usefixtures("tap_fake")
+@pytest.mark.usefixtures("tap_stub")
 class TestLoaderStateInRun:
     def test_run_stores_state(
         self,
         cli_runner: MeltanoCliRunner,
         manager: StateStoreManager,
     ) -> None:
-        result = cli_runner.invoke(cli, ["run", "tap-fake", "target-stub"])
+        result = cli_runner.invoke(cli, ["run", "tap-stub", "target-stub"])
         assert result.exit_code == 0, result.output
         assert "Incremental state has been updated" not in result.stderr
 
-        state = manager.get("dev:tap-fake-to-target-stub")
+        state = manager.get(STATE_ID)
         assert state is not None
         assert state.completed_state == {
             "singer_state": {"bookmarks": {"users": {"id": 1}}},
@@ -315,15 +344,15 @@ class TestLoaderStateInRun:
         cli_runner: MeltanoCliRunner,
         manager: StateStoreManager,
     ) -> None:
-        manager.set(_state("dev:tap-fake-to-target-stub", {"orders": {"id": 7}}))
+        manager.set(_state(STATE_ID, {"orders": {"id": 7}}))
 
         result = cli_runner.invoke(
             cli,
-            ["run", "--full-refresh", "tap-fake", "target-stub"],
+            ["run", "--full-refresh", "tap-stub", "target-stub"],
         )
         assert result.exit_code == 0, result.output
 
-        state = manager.get("dev:tap-fake-to-target-stub")
+        state = manager.get(STATE_ID)
         assert state is not None
         assert state.completed_state == {
             "singer_state": {
@@ -332,56 +361,38 @@ class TestLoaderStateInRun:
         }
 
 
-STATE_ID = "dev:tap-fake-to-target-stub"
-
-
-@pytest.fixture
-def stub_loader(
-    project_function: Project,
-    stub_executable: Path,
-    state_path: Path,
-) -> ProjectPlugin:
-    return _add_loader(
-        project_function,
-        stub_executable,
-        capabilities=["state"],
-        config={"state_path": str(state_path)},
-    )
-
-
-@requires_posix_shell
-@pytest.mark.usefixtures("tap_fake", "stub_loader")
+@pytest.mark.usefixtures("tap_stub", "target_stub")
 class TestLoaderStateWithConfiguredBackend:
     def test_run_keeps_state_in_loader(
         self,
         cli_runner: MeltanoCliRunner,
         project_function: Project,
-        state_path: Path,
+        stubs: StubPlugins,
     ) -> None:
-        result = cli_runner.invoke(cli, ["run", "tap-fake", "target-stub"])
+        result = cli_runner.invoke(cli, ["run", "tap-stub", "target-stub"])
         assert result.exit_code == 0, result.output
 
-        assert json.loads(state_path.read_text()) == {STATE_ID: TAP_STATE}
+        assert stubs.store == {STATE_ID: TAP_STATE}
         with StateService(project_function) as state_service:
             assert state_service.get_state(STATE_ID) == {}
 
     def test_el_keeps_state_in_loader(
         self,
         cli_runner: MeltanoCliRunner,
-        state_path: Path,
+        stubs: StubPlugins,
     ) -> None:
         result = cli_runner.invoke(
             cli,
-            ["el", "tap-fake", "target-stub", "--state-id", "el-state"],
+            ["el", "tap-stub", "target-stub", "--state-id", "el-state"],
         )
         assert result.exit_code == 0, result.output
 
-        assert json.loads(state_path.read_text()) == {"el-state": TAP_STATE}
+        assert stubs.store == {"el-state": TAP_STATE}
 
     def test_run_continues_from_configured_backend(
         self,
         cli_runner: MeltanoCliRunner,
-        state_path: Path,
+        stubs: StubPlugins,
     ) -> None:
         # The system database outlives the test, so use a state ID of its own.
         state_id = f"{STATE_ID}:fallback"
@@ -400,11 +411,11 @@ class TestLoaderStateWithConfiguredBackend:
 
         result = cli_runner.invoke(
             cli,
-            ["run", "--state-id-suffix", "fallback", "tap-fake", "target-stub"],
+            ["run", "--state-id-suffix", "fallback", "tap-stub", "target-stub"],
         )
         assert result.exit_code == 0, result.output
 
-        assert json.loads(state_path.read_text()) == {state_id: configured_state}
+        assert stubs.store == {state_id: configured_state}
 
     def test_state_command_names_loader(self, cli_runner: MeltanoCliRunner) -> None:
         result = cli_runner.invoke(cli, ["state", "list"])
@@ -412,7 +423,6 @@ class TestLoaderStateWithConfiguredBackend:
         assert "Loaders target-stub keep the state" in result.stderr
 
 
-@requires_posix_shell
 @pytest.mark.usefixtures("manager")
 def test_state_command_skips_backend_loader(cli_runner: MeltanoCliRunner) -> None:
     result = cli_runner.invoke(cli, ["state", "list"])
@@ -420,16 +430,8 @@ def test_state_command_skips_backend_loader(cli_runner: MeltanoCliRunner) -> Non
     assert "keep the state of their own pipelines" not in result.stderr
 
 
-def test_loader_without_state_capability(
-    project_function: Project,
-    stub_executable: Path,
-) -> None:
-    _add_loader(
-        project_function,
-        stub_executable,
-        capabilities=[],
-        config={},
-    )
+def test_loader_without_state_capability(project_function: Project) -> None:
+    _add_plugin(project_function, PluginType.LOADERS, "target-stub", [])
     project_function.settings.set(["state_backend", "uri"], "loader://target-stub")
 
     with pytest.raises(LoaderStateError, match="cannot store state"):
