@@ -17,6 +17,7 @@ for Meltano projects running in ephemeral environments or in circumstances where
 - [Amazon AWS S3](#aws-s3) (and S3-compatible providers)
 - [Azure Blob Storage](#azure-blob-storage)
 - [Google Cloud Storage](#google-cloud-storage)
+- [Loader](#loader)
 - [Snowflake (External)](#snowflake-external)
 
 ### Beyond Basic Storage
@@ -218,6 +219,23 @@ The legacy `state_backend.gcs.application_credentials` setting is still supporte
 #### Default authentication
 
 If credentials are not provided via any of the above settings, Meltano will use the value of the `GOOGLE_APPLICATION_CREDENTIALS` environment variable, if it is set.
+
+### Loader
+
+A loader that declares the [`state` capability](/reference/plugin-definition-syntax#state-capability) can store state in its own destination, such as a table in the data warehouse.
+This needs no extra package or connection settings, because Meltano runs the loader with its own configuration to read and write state.
+
+To store state through a loader, set the `state_backend.uri` setting to `loader://<loader name>`:
+
+```bash
+meltano config set meltano state_backend.uri loader://target-snowflake
+```
+
+Meltano passes `--state-namespace meltano` to the loader, so a SQL loader keeps the state in a `meltano` schema.
+The loader stores the Singer state of each state ID, so `meltano state get` and `meltano state set` work as with any other backend.
+
+This backend does not lock state.
+Meltano already refuses to start a pipeline while another run of the same pipeline is in progress.
 
 ### Snowflake (External)
 

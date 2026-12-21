@@ -163,6 +163,8 @@ For loaders, declares that the plugin can store state in the destination. The lo
 
 `--read-state` and `--write-state` cannot be combined. In these modes, the loader reads nothing from stdin, prints nothing else on stdout, and exits with a non-zero code on an error. The loader stores the plain Singer state that the extractor emits. Meltano does not lock state, so the loader needs no lock.
 
+A loader with this capability can be the [state backend](/concepts/state_backends#loader) of the project.
+
 ### `about` capability
 
 Declares that the plugin supports a `--about` CLI argument and a paired `--format=json` to optionally print the plugin's metadata in a machine readable format. This capability can be used by users to better understand the capabilities and settings expected by the plugin. It may also be used by Meltano and MeltanoHub codebase to auto-detect behaviors and capabilities.

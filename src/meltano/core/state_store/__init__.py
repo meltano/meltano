@@ -15,6 +15,7 @@ from meltano.core.db import project_engine
 from meltano.core.error import MeltanoError
 from meltano.core.state_store.base import MeltanoState, StateStoreManager
 from meltano.core.state_store.db import DBStateStoreManager
+from meltano.core.state_store.loader import LOADER, LoaderStateStoreManager
 
 if sys.version_info >= (3, 11):
     from enum import StrEnum
@@ -33,6 +34,7 @@ else:
 
 __all__ = [
     "DBStateStoreManager",
+    "LoaderStateStoreManager",
     "MeltanoState",
     "StateBackend",
     "StateStoreManager",
@@ -80,6 +82,7 @@ class StateBackend:
         """
         return [
             SYSTEMDB,
+            LOADER,
             *(ep.name for ep in cls.addon.installed),
         ]
 
@@ -122,7 +125,15 @@ def state_store_manager_from_project_settings(
             session=session or project_engine(settings_service.project)[1](),
         )
 
-    scheme = urlparse(state_backend_uri).scheme
+    parsed_uri = urlparse(state_backend_uri)
+    scheme = parsed_uri.scheme
+    if scheme == LOADER:
+        return LoaderStateStoreManager(
+            project=settings_service.project,
+            loader_name=parsed_uri.netloc,
+            session=session or project_engine(settings_service.project)[1](),
+        )
+
     manager_factory = StateBackend.get_manager_factory(scheme=scheme)
     return manager_factory(
         **_settings_to_manager_kwargs(

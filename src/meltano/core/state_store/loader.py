@@ -1,0 +1,203 @@
+"""State backend that keeps state in the destination of a loader."""
+
+from __future__ import annotations
+
+import asyncio
+import fnmatch
+import json
+import sys
+import tempfile
+import typing as t
+from concurrent.futures import ThreadPoolExecutor
+from contextlib import contextmanager
+from pathlib import Path
+
+from meltano.core.error import MeltanoError
+from meltano.core.job_state import SINGER_STATE_KEY
+from meltano.core.plugin import PluginType
+from meltano.core.plugin_invoker import invoker_factory
+from meltano.core.state_store.base import MeltanoState, StateStoreManager
+
+if sys.version_info >= (3, 12):
+    from typing import override  # noqa: ICN003
+else:
+    from typing_extensions import override
+
+if t.TYPE_CHECKING:
+    from collections.abc import Iterable
+
+    from sqlalchemy.orm import Session
+
+    from meltano.core.project import Project
+
+    if sys.version_info >= (3, 13):
+        from collections.abc import Generator
+    else:
+        from typing_extensions import Generator
+
+LOADER = "loader"
+STATE_NAMESPACE = "meltano"
+
+
+class LoaderStateError(MeltanoError):
+    """The loader could not read or write state."""
+
+
+def _singer_state(state: MeltanoState) -> dict[str, t.Any]:
+    merged = json.loads(state.json_merged())
+    if SINGER_STATE_KEY not in merged:
+        msg = f"State for '{state.state_id}' has no '{SINGER_STATE_KEY}' key"
+        raise LoaderStateError(
+            msg,
+            instruction="A loader state backend stores only Singer state",
+        )
+    return merged[SINGER_STATE_KEY]
+
+
+def _meltano_state(state_id: str, state: dict[str, t.Any]) -> MeltanoState:
+    return MeltanoState(
+        state_id=state_id,
+        completed_state={SINGER_STATE_KEY: state},
+        partial_state={},
+    )
+
+
+class LoaderStateStoreManager(StateStoreManager):
+    """State backend that reads and writes state through a loader.
+
+    The loader must declare the `state` capability. It stores the plain Singer
+    state of each state ID, so this backend keeps no partial state.
+    """
+
+    def __init__(self, *, project: Project, loader_name: str, session: Session):
+        """Initialize the manager.
+
+        Args:
+            project: The project that holds the loader.
+            loader_name: The name of the loader that stores the state.
+            session: The system database session, to read the loader settings.
+
+        Raises:
+            LoaderStateError: If the loader does not declare the `state` capability.
+        """
+        self.project = project
+        self.session = session
+        self.loader = project.plugins.find_plugin(
+            loader_name,
+            plugin_type=PluginType.LOADERS,
+        )
+        if "state" not in self.loader.capabilities:
+            msg = f"Loader '{loader_name}' cannot store state"
+            raise LoaderStateError(
+                msg,
+                instruction=(
+                    "Use a loader that declares the `state` capability as the "
+                    "state backend"
+                ),
+            )
+
+    @property
+    @override
+    def label(self) -> str:
+        return f"loader '{self.loader.name}'"
+
+    @override
+    def set(self, state: MeltanoState) -> None:
+        self._write_states({state.state_id: _singer_state(state)})
+
+    @override
+    def get(self, state_id: str) -> MeltanoState | None:
+        if (state := self._read_states().get(state_id)) is None:
+            return None
+        return _meltano_state(state_id, state)
+
+    @override
+    def delete(self, state_id: str) -> None:
+        self._write_states({state_id: {}})
+
+    @override
+    def get_state_ids(self, pattern: str | None = None) -> Iterable[str]:
+        state_ids = self._read_states()
+        if pattern is None:
+            return list(state_ids)
+        return [s for s in state_ids if fnmatch.fnmatchcase(s, pattern)]
+
+    @override
+    def get_all(self, pattern: str | None = None) -> Iterable[MeltanoState]:
+        for state_id, state in self._read_states().items():
+            if pattern is None or fnmatch.fnmatchcase(state_id, pattern):
+                yield _meltano_state(state_id, state)
+
+    @override
+    def set_all(self, states: Iterable[MeltanoState]) -> int:
+        to_write = {state.state_id: _singer_state(state) for state in states}
+        self._write_states(to_write)
+        return len(to_write)
+
+    @override
+    def clear_all(self) -> int:
+        state_ids = self._read_states()
+        self._write_states({state_id: {} for state_id in state_ids})
+        return len(state_ids)
+
+    @override
+    @contextmanager
+    def acquire_lock(self, state_id: str, *, retry_seconds: float) -> Generator[None]:
+        """Do nothing, because the job table already blocks a concurrent run.
+
+        Meltano does not start a pipeline while another run of it is in progress,
+        and the loader cannot hold a lock across the read and the write of a merge.
+
+        Args:
+            state_id: The state ID to lock.
+            retry_seconds: The number of seconds to wait before a retry.
+        """
+        yield
+
+    def _read_states(self) -> dict[str, dict[str, t.Any]]:
+        output = self._run("--read-state")
+        try:
+            return json.loads(output)
+        except json.JSONDecodeError as err:
+            msg = f"Loader '{self.loader.name}' printed state that is not JSON: {err}"
+            raise LoaderStateError(
+                msg,
+                instruction=(
+                    "Check that the loader implements the `state` capability, "
+                    "and prints nothing else on stdout"
+                ),
+            ) from err
+
+    def _write_states(self, states: dict[str, dict[str, t.Any]]) -> None:
+        if not states:
+            return
+        with tempfile.TemporaryDirectory() as tmp:
+            path = Path(tmp, "state.json")
+            path.write_text(json.dumps(states))
+            self._run("--write-state", str(path))
+
+    def _run(self, *args: str) -> str:
+        # The callers are synchronous, and some of them run inside an event loop.
+        with ThreadPoolExecutor(max_workers=1) as executor:
+            return executor.submit(lambda: asyncio.run(self._invoke(*args))).result()
+
+    async def _invoke(self, *args: str) -> str:
+        invoker = invoker_factory(self.project, self.loader)
+        async with invoker.prepared(self.session):
+            process = await invoker.invoke_async(
+                *args,
+                "--state-namespace",
+                STATE_NAMESPACE,
+                stdin=asyncio.subprocess.DEVNULL,
+                stdout=asyncio.subprocess.PIPE,
+                stderr=asyncio.subprocess.PIPE,
+            )
+            stdout, stderr = await process.communicate()
+
+        if process.returncode:
+            msg = (
+                f"Loader '{self.loader.name}' failed with exit code "
+                f"{process.returncode}: {stderr.decode().strip()}"
+            )
+            raise LoaderStateError(msg, instruction="Check the loader configuration")
+        return stdout.decode()
