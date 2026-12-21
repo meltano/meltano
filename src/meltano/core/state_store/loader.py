@@ -183,8 +183,6 @@ class LoaderStateStoreManager(StateStoreManager):
             ) from err
 
     def _write_states(self, states: dict[str, dict[str, t.Any]]) -> None:
-        if not states:
-            return
         with tempfile.TemporaryDirectory() as tmp:
             path = Path(tmp, "state.json")
             path.write_text(json.dumps(states))
