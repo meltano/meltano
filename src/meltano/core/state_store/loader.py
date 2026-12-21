@@ -76,7 +76,7 @@ class LoaderStateStoreManager(StateStoreManager):
         loader_name: str,
         session: Session,
         fallback: StateStoreManager | None = None,
-    ):
+    ) -> None:
         """Initialize the manager.
 
         Args:
