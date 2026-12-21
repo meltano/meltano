@@ -383,6 +383,8 @@ class TestLoaderStateWithConfiguredBackend:
         cli_runner: MeltanoCliRunner,
         state_path: Path,
     ) -> None:
+        # The system database outlives the test, so use a state ID of its own.
+        state_id = f"{STATE_ID}:fallback"
         configured_state = {"bookmarks": {"orders": {"id": 7}}}
         result = cli_runner.invoke(
             cli,
@@ -390,16 +392,19 @@ class TestLoaderStateWithConfiguredBackend:
                 "state",
                 "set",
                 "--force",
-                STATE_ID,
+                state_id,
                 json.dumps({"singer_state": configured_state}),
             ],
         )
         assert result.exit_code == 0, result.output
 
-        result = cli_runner.invoke(cli, ["run", "tap-fake", "target-stub"])
+        result = cli_runner.invoke(
+            cli,
+            ["run", "--state-id-suffix", "fallback", "tap-fake", "target-stub"],
+        )
         assert result.exit_code == 0, result.output
 
-        assert json.loads(state_path.read_text()) == {STATE_ID: configured_state}
+        assert json.loads(state_path.read_text()) == {state_id: configured_state}
 
     def test_state_command_names_loader(self, cli_runner: MeltanoCliRunner) -> None:
         result = cli_runner.invoke(cli, ["state", "list"])
