@@ -17,6 +17,7 @@ from itertools import takewhile
 import structlog
 
 from meltano.core.behavior.hookable import hook
+from meltano.core.elt_context import PluginContext
 from meltano.core.logging import capture_subprocess_output
 from meltano.core.logging.output_logger import OutputLogger
 from meltano.core.plugin.error import PluginExecutionError, PluginLacksCapabilityError
@@ -295,12 +296,16 @@ class SingerTap(SingerPlugin):
             logger.info("Found state in %s", custom_state_filename)
             return
 
+        loader = elt_context.loader
+        if isinstance(loader, PluginContext):
+            loader = loader.plugin
+
         # the `state.json` is stored in a state backend
         if state := self.get_singer_state(
             project=elt_context.project,
             session=elt_context.session,  # ty:ignore[invalid-argument-type]
             job_name=elt_context.job.job_name,
-            loader=elt_context.loader,  # type: ignore[arg-type]  # ty:ignore[invalid-argument-type]
+            loader=loader,
         ):
             with state_path.open("w") as state_file:
                 json.dump(state, state_file, indent=2)
