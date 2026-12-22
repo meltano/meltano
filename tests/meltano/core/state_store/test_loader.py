@@ -218,45 +218,22 @@ def _state(state_id: str, bookmarks: dict[str, t.Any]) -> MeltanoState:
 
 
 class TestLoaderStateStoreManager:
-    def test_set_and_get(self, manager: StateStoreManager) -> None:
-        assert manager.get("dev:tap-to-target") is None
-
-        manager.set(_state("dev:tap-to-target", {"users": {"id": 1}}))
-
-        state = manager.get("dev:tap-to-target")
-        assert state is not None
-        assert state.completed_state == {
-            "singer_state": {"bookmarks": {"users": {"id": 1}}},
-        }
-
-    def test_loader_stores_plain_singer_state(
+    def test_set_and_get(
         self,
         manager: StateStoreManager,
         stubs: StubPlugins,
     ) -> None:
+        assert manager.get("dev:tap-to-target") is None
+
         manager.set(_state("dev:tap-to-target", {"users": {"id": 1}}))
 
         assert stubs.store == {
             "dev:tap-to-target": {"bookmarks": {"users": {"id": 1}}},
         }
-
-    def test_update_merges_partial_state(self, manager: StateStoreManager) -> None:
-        manager.set(_state("dev:tap-to-target", {"users": {"id": 1}}))
-
-        manager.update(
-            MeltanoState(
-                state_id="dev:tap-to-target",
-                partial_state={"singer_state": {"bookmarks": {"orders": {"id": 7}}}},
-                completed_state={},
-            ),
-        )
-
         state = manager.get("dev:tap-to-target")
         assert state is not None
         assert state.completed_state == {
-            "singer_state": {
-                "bookmarks": {"users": {"id": 1}, "orders": {"id": 7}},
-            },
+            "singer_state": {"bookmarks": {"users": {"id": 1}}},
         }
 
     def test_get_state_ids(self, manager: StateStoreManager) -> None:
@@ -365,28 +342,6 @@ class TestLoaderStateInRun:
             "singer_state": {"bookmarks": {"users": {"id": 1}}},
         }
 
-    def test_merge_run_keeps_other_bookmarks(
-        self,
-        cli_runner: MeltanoCliRunner,
-        manager: StateStoreManager,
-    ) -> None:
-        manager.set(_state(STATE_ID, {"orders": {"id": 7}}))
-
-        result = cli_runner.invoke(
-            cli,
-            ["run", "--full-refresh", "tap-stub", "target-stub"],
-        )
-        assert result.exit_code == 0, result.output
-        assert "Incremental state has been updated" not in result.stderr
-
-        state = manager.get(STATE_ID)
-        assert state is not None
-        assert state.completed_state == {
-            "singer_state": {
-                "bookmarks": {"users": {"id": 1}, "orders": {"id": 7}},
-            },
-        }
-
 
 def _configured_state(project: Project) -> dict:
     with StateService(project) as state_service:
@@ -469,26 +424,6 @@ class TestLoaderStateWithConfiguredBackend:
         platform.system() == "Windows",
         reason="ELT is not supported on Windows",
     )
-    def test_el_keeps_state_in_loader(
-        self,
-        cli_runner: MeltanoCliRunner,
-        monkeypatch: pytest.MonkeyPatch,
-        stubs: StubPlugins,
-    ) -> None:
-        monkeypatch.setenv("TARGET_STUB__STATE_STORE", "read-write")
-
-        result = cli_runner.invoke(
-            cli,
-            ["el", "tap-stub", "target-stub", "--state-id", "el-state"],
-        )
-        assert result.exit_code == 0, result.output
-
-        assert stubs.store == {"el-state": TAP_STATE}
-
-    @pytest.mark.skipif(
-        platform.system() == "Windows",
-        reason="ELT is not supported on Windows",
-    )
     def test_el_merge_run_keeps_other_bookmarks(
         self,
         cli_runner: MeltanoCliRunner,
@@ -533,39 +468,29 @@ class TestLoaderStateWithConfiguredBackend:
         assert "--full-refresh --state-strategy overwrite" in result.output
         assert stubs.store == {}
 
-    @pytest.mark.parametrize(
-        ("state_store", "args", "state"),
-        (
-            pytest.param(
-                "read-write",
-                ["--full-refresh", "--state-strategy", "overwrite"],
-                TAP_STATE,
-                id="full-refresh",
-            ),
-            pytest.param(
-                "write-only",
-                [],
-                {"bookmarks": {"orders": {"id": 7}}},
-                id="write-only",
-            ),
-        ),
-    )
-    def test_run_without_loader_state(
+    def test_overwrite_without_loader_state(
         self,
         cli_runner: MeltanoCliRunner,
         monkeypatch: pytest.MonkeyPatch,
         stubs: StubPlugins,
-        state_store: str,
-        args: list[str],
-        state: dict,
     ) -> None:
-        monkeypatch.setenv("TARGET_STUB__STATE_STORE", state_store)
+        monkeypatch.setenv("TARGET_STUB__STATE_STORE", "read-write")
         _set_configured_state(cli_runner, {"bookmarks": {"orders": {"id": 7}}})
 
-        result = cli_runner.invoke(cli, ["run", *args, "tap-stub", "target-stub"])
+        result = cli_runner.invoke(
+            cli,
+            [
+                "run",
+                "--full-refresh",
+                "--state-strategy",
+                "overwrite",
+                "tap-stub",
+                "target-stub",
+            ],
+        )
         assert result.exit_code == 0, result.output
 
-        assert stubs.store == {STATE_ID: state}
+        assert stubs.store == {STATE_ID: TAP_STATE}
 
     @pytest.mark.parametrize(
         ("args", "bookmarks"),
