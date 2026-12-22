@@ -205,6 +205,7 @@ class PluginInvoker:
         self.plugin.ensure_compatible()
         self.context = context
         self.output_handlers = output_handlers
+        self.stdin_transform: t.Callable[[bytes], bytes] | None = None
         self.venv: VirtualEnv | None
 
         if plugin.pip_url:

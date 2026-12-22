@@ -110,6 +110,7 @@ class StubPlugins:
         **kwargs: t.Any,
     ) -> StubProcess:
         parser = argparse.ArgumentParser()
+        parser.add_argument("--config", type=Path)
         parser.add_argument("--state", type=Path)
         parser.add_argument("--state-id")
         parser.add_argument("--read-state", action="store_true")
@@ -122,6 +123,9 @@ class StubPlugins:
             )
             messages = [*TAP_OUTPUT, {"type": "STATE", "value": state}]
             return StubProcess(json.dumps(message) for message in messages)
+
+        if options.config and not options.config.exists():
+            return StubProcess(returncode=1, error=f"No file {options.config}")
 
         state_mode = options.read_state or options.write_state
         if self.error or (
@@ -371,6 +375,7 @@ class TestLoaderStateInRun:
             ["run", "--full-refresh", "tap-stub", "target-stub"],
         )
         assert result.exit_code == 0, result.output
+        assert "Incremental state has been updated" not in result.stderr
 
         state = manager.get(STATE_ID)
         assert state is not None
@@ -413,6 +418,34 @@ class TestLoaderStateWithConfiguredBackend:
 
         assert stubs.store == {"el-state": TAP_STATE}
 
+    @pytest.mark.skipif(
+        platform.system() == "Windows",
+        reason="ELT is not supported on Windows",
+    )
+    def test_el_merge_run_keeps_other_bookmarks(
+        self,
+        cli_runner: MeltanoCliRunner,
+        stubs: StubPlugins,
+    ) -> None:
+        stubs.store["el-state"] = {"bookmarks": {"orders": {"id": 7}}}
+
+        result = cli_runner.invoke(
+            cli,
+            [
+                "el",
+                "tap-stub",
+                "target-stub",
+                "--state-id",
+                "el-state",
+                "--full-refresh",
+            ],
+        )
+        assert result.exit_code == 0, result.output
+
+        assert stubs.store == {
+            "el-state": {"bookmarks": {"users": {"id": 1}, "orders": {"id": 7}}},
+        }
+
     def test_run_continues_from_configured_backend(
         self,
         cli_runner: MeltanoCliRunner,
@@ -440,6 +473,43 @@ class TestLoaderStateWithConfiguredBackend:
         assert result.exit_code == 0, result.output
 
         assert stubs.store == {state_id: configured_state}
+
+    def test_merge_run_keeps_bookmarks_of_configured_backend(
+        self,
+        cli_runner: MeltanoCliRunner,
+        stubs: StubPlugins,
+    ) -> None:
+        # The system database outlives the test, so use a state ID of its own.
+        state_id = f"{STATE_ID}:merge"
+        configured_state = {"bookmarks": {"orders": {"id": 7}}}
+        result = cli_runner.invoke(
+            cli,
+            [
+                "state",
+                "set",
+                "--force",
+                state_id,
+                json.dumps({"singer_state": configured_state}),
+            ],
+        )
+        assert result.exit_code == 0, result.output
+
+        result = cli_runner.invoke(
+            cli,
+            [
+                "run",
+                "--full-refresh",
+                "--state-id-suffix",
+                "merge",
+                "tap-stub",
+                "target-stub",
+            ],
+        )
+        assert result.exit_code == 0, result.output
+
+        assert stubs.store == {
+            state_id: {"bookmarks": {"users": {"id": 1}, "orders": {"id": 7}}},
+        }
 
     def test_state_command_names_loader(self, cli_runner: MeltanoCliRunner) -> None:
         result = cli_runner.invoke(cli, ["state", "list"])

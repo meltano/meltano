@@ -232,7 +232,7 @@ In `meltano run`, `meltano el` and `meltano elt`, a loader that declares the `st
 The configured state backend keeps the state of the pipelines into other loaders.
 
 Meltano passes `--state-id <state ID>` to the loader, and the loader writes the state after it loads the records that the state covers.
-A run that merges state, such as a run with `--full-refresh` or `--state-strategy merge`, does not pass `--state-id`: Meltano merges the state and writes it through the loader once, at the end of the run.
+In a run that merges state, such as a run with `--full-refresh` or `--state-strategy merge`, Meltano merges each state from the extractor onto the stored state before it passes the state to the loader.
 To replace the stored state in a full refresh, run with `--full-refresh --state-strategy overwrite`.
 
 When the loader has no state for a pipeline, the run reads it from the configured state backend.

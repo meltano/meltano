@@ -359,7 +359,21 @@ class SubprocessOutputWriter(t.Protocol):
         """
 
 
-async def _write_line_writer(writer: SubprocessOutputWriter, line: bytes) -> bool:
+class TransformedStreamWriter(t.NamedTuple):
+    """A stream writer that transforms each line before it writes it."""
+
+    writer: asyncio.StreamWriter
+    transform: t.Callable[[bytes], bytes]
+
+
+async def _write_line_writer(
+    writer: SubprocessOutputWriter | asyncio.StreamWriter | TransformedStreamWriter,
+    line: bytes,
+) -> bool:
+    if isinstance(writer, TransformedStreamWriter):
+        line = writer.transform(line)
+        writer = writer.writer
+
     # StreamWriters like a subprocess's stdin need special consideration
     if isinstance(writer, asyncio.StreamWriter):
         try:

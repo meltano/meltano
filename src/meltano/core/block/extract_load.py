@@ -17,6 +17,7 @@ from meltano.core.elt_context import PluginContext
 from meltano.core.job import Job, JobFinder
 from meltano.core.job.stale_job_failer import fail_stale_jobs
 from meltano.core.logging import JobLoggingService, OutputLogger
+from meltano.core.logging.utils import TransformedStreamWriter
 from meltano.core.plugin import PluginType
 from meltano.core.plugin.settings_service import PluginSettingsService
 from meltano.core.plugin_invoker import invoker_factory
@@ -679,9 +680,11 @@ class ExtractLoadBlocks(BlockSet[SingerBlock]):
             )
             if block.consumer and block.stdin is not None:
                 if idx != 0 and self.blocks[idx - 1].producer:
-                    self.blocks[idx - 1].stdout_link(
-                        block.stdin,
-                    )  # link previous blocks stdout with current blocks stdin
+                    stdin = block.stdin
+                    if transform := block.invoker.stdin_transform:
+                        stdin = TransformedStreamWriter(stdin, transform)
+                    # link previous blocks stdout with current blocks stdin
+                    self.blocks[idx - 1].stdout_link(stdin)
                 else:
                     raise BlockSetValidationError(  # noqa: TRY003
                         "run step requires input but has no upstream",  # noqa: EM101

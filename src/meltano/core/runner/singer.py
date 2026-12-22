@@ -9,6 +9,7 @@ import typing as t
 import structlog
 
 from meltano.core.logging import capture_subprocess_output
+from meltano.core.logging.utils import TransformedStreamWriter
 from meltano.core.plugin import PluginType
 from meltano.core.runner import Runner, RunnerError
 from meltano.core.utils import human_size
@@ -78,7 +79,10 @@ class SingerRunner(Runner):  # noqa: D101
             raise RunnerError(f"Cannot start loader: {err}") from err  # noqa: EM102, TRY003
 
         # Process tap output
-        tap_outputs = [p_target.stdin]
+        target_stdin = p_target.stdin
+        if transform := target.stdin_transform:
+            target_stdin = TransformedStreamWriter(target_stdin, transform)
+        tap_outputs = [target_stdin]
         if extractor_out:
             tap_outputs.insert(0, extractor_out)
 

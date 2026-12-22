@@ -194,17 +194,20 @@ class LoaderStateStoreManager(StateStoreManager):
             return executor.submit(lambda: asyncio.run(self._invoke(*args))).result()
 
     async def _invoke(self, *args: str) -> str:
-        invoker = invoker_factory(self.project, self.loader)
-        async with invoker.prepared(self.session):
-            process = await invoker.invoke_async(
-                *args,
-                "--state-namespace",
-                STATE_NAMESPACE,
-                stdin=asyncio.subprocess.DEVNULL,
-                stdout=asyncio.subprocess.PIPE,
-                stderr=asyncio.subprocess.PIPE,
-            )
-            stdout, stderr = await process.communicate()
+        # A run of the same loader keeps its config file in the plugin run
+        # directory under the same name, so use a directory of its own.
+        with tempfile.TemporaryDirectory() as run_dir:
+            invoker = invoker_factory(self.project, self.loader, run_dir=Path(run_dir))
+            async with invoker.prepared(self.session):
+                process = await invoker.invoke_async(
+                    *args,
+                    "--state-namespace",
+                    STATE_NAMESPACE,
+                    stdin=asyncio.subprocess.DEVNULL,
+                    stdout=asyncio.subprocess.PIPE,
+                    stderr=asyncio.subprocess.PIPE,
+                )
+                stdout, stderr = await process.communicate()
 
         if process.returncode:
             msg = (

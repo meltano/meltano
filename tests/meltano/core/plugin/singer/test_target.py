@@ -9,7 +9,7 @@ import pytest
 from meltano.core.job import Job, Payload
 from meltano.core.plugin import PluginType
 from meltano.core.plugin.singer import target as target_module
-from meltano.core.plugin.singer.target import BookmarkWriter
+from meltano.core.plugin.singer.target import BookmarkWriter, merge_state_message
 from meltano.core.project_plugins_service import PluginAlreadyAddedException
 from meltano.core.state_service import StatePersistenceError, StateService
 
@@ -19,6 +19,34 @@ if t.TYPE_CHECKING:
     from meltano.core.elt_context import ELTContextBuilder
     from meltano.core.plugin.singer.target import SingerTarget
     from meltano.core.project_add_service import ProjectAddService
+
+
+@pytest.mark.parametrize(
+    ("message", "expected"),
+    (
+        pytest.param(
+            {"type": "STATE", "value": {"bookmarks": {"users": {"id": 2}}}},
+            {
+                "type": "STATE",
+                "value": {"bookmarks": {"users": {"id": 2}, "orders": {"id": 7}}},
+            },
+            id="state",
+        ),
+        pytest.param(
+            {"type": "RECORD", "stream": "users", "record": {"name": "STATE"}},
+            {"type": "RECORD", "stream": "users", "record": {"name": "STATE"}},
+            id="record-with-state-text",
+        ),
+    ),
+)
+def test_merge_state_message(message: dict, expected: dict) -> None:
+    state = {"bookmarks": {"users": {"id": 1}, "orders": {"id": 7}}}
+    line = f"{json.dumps(message)}\n".encode()
+
+    merged = merge_state_message(line, state)
+
+    assert json.loads(merged) == expected
+    assert state == {"bookmarks": {"users": {"id": 1}, "orders": {"id": 7}}}
 
 
 class TestBookmarkWriter:
