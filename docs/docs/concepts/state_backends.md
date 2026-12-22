@@ -235,13 +235,27 @@ Meltano passes `--state-id <state ID>` to the loader, and the loader writes the 
 In a run that merges state, such as a run with `--full-refresh` or `--state-strategy merge`, Meltano merges each state from the extractor onto the stored state before it passes the state to the loader.
 To replace the stored state in a full refresh, run with `--full-refresh --state-strategy overwrite`.
 
-When the loader has no state for a pipeline, the run reads it from the configured state backend.
+When the loader has no state for a pipeline, the run reads it from the configured state backend, and logs a warning.
 So a pipeline continues from its last state when its loader starts to declare the `state` capability.
+
+After the switch, the configured state backend keeps that state, and Meltano does not update or delete it.
+A run reads it again whenever the loader has no state for the pipeline, for example after the destination is dropped or replaced.
+To make such a run start from the beginning, clear the old state once the loader keeps the state of the pipeline:
+
+```bash
+meltano state clear dev:tap-gitlab-to-target-postgres
+```
 
 `meltano state` commands use the configured state backend only, so they do not read or change the state that a loader keeps for its own pipelines.
 They log a warning that names these loaders.
 To work on the state of a loader, run the command with `MELTANO_STATE_BACKEND_URI=loader://<loader name>`.
 To remove `state` from the capabilities of a loader, so that its pipelines use the configured state backend, override `capabilities` for the loader in `meltano.yml`.
+Copy the state of each pipeline to the configured state backend first, so that the pipeline continues from it:
+
+```bash
+MELTANO_STATE_BACKEND_URI=loader://target-postgres meltano state get dev:tap-gitlab-to-target-postgres
+meltano state set --force dev:tap-gitlab-to-target-postgres '<state>'
+```
 
 #### Loader as the configured state backend
 

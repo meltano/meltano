@@ -12,6 +12,8 @@ from concurrent.futures import ThreadPoolExecutor
 from contextlib import contextmanager
 from pathlib import Path
 
+from structlog.stdlib import get_logger
+
 from meltano.core.error import MeltanoError
 from meltano.core.job_state import SINGER_STATE_KEY
 from meltano.core.plugin import PluginType
@@ -35,6 +37,8 @@ if t.TYPE_CHECKING:
         from collections.abc import Generator
     else:
         from typing_extensions import Generator
+
+logger = get_logger(__name__)
 
 LOADER = "loader"
 STATE_NAMESPACE = "meltano"
@@ -125,7 +129,20 @@ class LoaderStateStoreManager(StateStoreManager):
     def get(self, state_id: str) -> MeltanoState | None:
         if (state := self._read_states().get(state_id)) is not None:
             return _meltano_state(state_id, state)
-        return self.fallback.get(state_id) if self.fallback else None
+        if not self.fallback or (fallback_state := self.fallback.get(state_id)) is None:
+            return None
+
+        logger.warning(
+            "Loader '%s' has no state for '%s', so the run continues from the "
+            "state in the configured state backend (%s). If the destination was "
+            "dropped or replaced, run `meltano state clear %s` to start from the "
+            "beginning instead.",
+            self.loader.name,
+            state_id,
+            self.fallback.label,
+            state_id,
+        )
+        return fallback_state
 
     @override
     def delete(self, state_id: str) -> None:

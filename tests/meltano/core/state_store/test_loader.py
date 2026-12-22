@@ -468,13 +468,16 @@ class TestLoaderStateWithConfiguredBackend:
         )
         assert result.exit_code == 0, result.output
 
-        result = cli_runner.invoke(
-            cli,
-            ["run", "--state-id-suffix", "fallback", "tap-stub", "target-stub"],
-        )
+        run = ["run", "--state-id-suffix", "fallback", "tap-stub", "target-stub"]
+        result = cli_runner.invoke(cli, run)
         assert result.exit_code == 0, result.output
+        assert f"Loader 'target-stub' has no state for '{state_id}'" in result.stderr
 
         assert stubs.store == {state_id: configured_state}
+
+        result = cli_runner.invoke(cli, run)
+        assert result.exit_code == 0, result.output
+        assert "has no state for" not in result.stderr
 
     @pytest.mark.parametrize(
         ("args", "bookmarks"),
