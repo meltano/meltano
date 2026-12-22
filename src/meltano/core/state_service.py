@@ -23,7 +23,6 @@ from meltano.core.job import Job, Payload, State
 from meltano.core.job_state import SINGER_STATE_KEY
 from meltano.core.project import Project
 from meltano.core.state_store import (
-    LoaderStateStoreManager,
     MeltanoState,
     state_store_manager_for_loader,
     state_store_manager_from_project_settings,
@@ -104,12 +103,6 @@ class StateService:
             A dict with state_ids as keys and state payloads as values.
         """
         logger.info("Reading state from %s", self.state_store_manager.label)
-        if isinstance(self.state_store_manager, LoaderStateStoreManager):
-            # Each read starts the loader, so read all states at once.
-            return {
-                state.state_id: json.loads(state.json_merged())
-                for state in self.state_store_manager.get_all(state_id_pattern)
-            }
         return {
             state_id: self.get_state(state_id)
             for state_id in self.state_store_manager.get_state_ids(state_id_pattern)

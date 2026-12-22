@@ -91,6 +91,8 @@ class LoaderStateStoreManager(StateStoreManager):
         self.project = project
         self.session = session
         self.fallback = fallback
+        # Each read starts the loader, so keep the states until the next write.
+        self._states: dict[str, dict[str, t.Any]] | None = None
         self.loader = project.plugins.find_plugin(
             loader_name,
             plugin_type=PluginType.LOADERS,
@@ -132,12 +134,6 @@ class LoaderStateStoreManager(StateStoreManager):
         return [s for s in state_ids if fnmatch.fnmatchcase(s, pattern)]
 
     @override
-    def get_all(self, pattern: str | None = None) -> Iterable[MeltanoState]:
-        for state_id, state in self._read_states().items():
-            if pattern is None or fnmatch.fnmatchcase(state_id, pattern):
-                yield _meltano_state(state_id, state)
-
-    @override
     def set_all(self, states: Iterable[MeltanoState]) -> int:
         to_write = {state.state_id: _singer_state(state) for state in states}
         self._write_states(to_write)
@@ -169,9 +165,11 @@ class LoaderStateStoreManager(StateStoreManager):
         yield
 
     def _read_states(self) -> dict[str, dict[str, t.Any]]:
+        if self._states is not None:
+            return self._states
         output = self._run("--read-state")
         try:
-            return json.loads(output)
+            self._states = json.loads(output)
         except json.JSONDecodeError as err:
             msg = f"Loader '{self.loader.name}' printed state that is not JSON: {err}"
             raise LoaderStateError(
@@ -181,8 +179,10 @@ class LoaderStateStoreManager(StateStoreManager):
                     "and prints nothing else on stdout"
                 ),
             ) from err
+        return self._states
 
     def _write_states(self, states: dict[str, dict[str, t.Any]]) -> None:
+        self._states = None
         with tempfile.TemporaryDirectory() as tmp:
             path = Path(tmp, "state.json")
             path.write_text(json.dumps(states))
