@@ -27,7 +27,6 @@ from meltano.core.state_store.loader import (
     STATE_STORE_READ_WRITE,
     STATE_STORE_WRITE_ONLY,
     LoaderStateError,
-    LoaderStateStoreManager,
 )
 from meltano.core.utils import merge
 
@@ -61,8 +60,6 @@ class BookmarkWriter:
         session: Session,
         payload_flag: Payload = Payload.STATE,
         state_service: StateService | None = None,
-        *,
-        defer: bool = False,
     ):
         """Initialize the `BookmarkWriter`.
 
@@ -72,14 +69,11 @@ class BookmarkWriter:
             session: SQLAlchemy session/engine object to be used to update state.
             payload_flag: A payload flag.
             state_service: `StateService` to use for bookmarking state.
-            defer: Whether to keep only the last state, and persist it on `close`.
         """
         self.job = job
         self.session = session
         self.state_service = state_service or StateService(session=self.session)
         self.payload_flag = payload_flag
-        self.defer = defer
-        self.deferred_state: dict | None = None
 
     def writeline(self, line: str) -> None:
         """Persist a state entry.
@@ -112,25 +106,7 @@ class BookmarkWriter:
             )
             return
 
-        if self.defer:
-            self.deferred_state = new_state
-            return
-
-        self.persist(self.job, new_state)
-
-    def close(self) -> None:
-        """Persist the last state that `writeline` deferred."""
-        if self.job and self.deferred_state:
-            self.persist(self.job, self.deferred_state)
-            self.deferred_state = None
-
-    def persist(self, job: Job, new_state: dict) -> None:
-        """Persist a state to the job and to the state backend.
-
-        Args:
-            job: the job of the run
-            new_state: the Singer state to persist
-        """
+        job = self.job
         job.payload[SINGER_STATE_KEY] = new_state
         job.payload_flags = Payload(max(self.payload_flag, job.payload_flags))
 
@@ -280,18 +256,6 @@ class SingerTarget(SingerPlugin):
         """Output files for this target."""
         return {"state": "new_state.json"}
 
-    @hook("before_cleanup")
-    async def close_bookmark_writer_hook(self, plugin_invoker: PluginInvoker) -> None:
-        """Persist the state that a bookmark writer deferred.
-
-        Args:
-            plugin_invoker: The invocation handler of the plugin instance.
-        """
-        handlers = plugin_invoker.output_handlers or {}
-        for handler in handlers.get(plugin_invoker.StdioSource.STDOUT, []):
-            if isinstance(handler, BookmarkWriter):
-                handler.close()
-
     @hook("before_invoke")
     async def setup_bookmark_writer_hook(
         self,
@@ -374,16 +338,7 @@ class SingerTarget(SingerPlugin):
             else Payload.STATE
         )
 
-        state_service = StateService(plugin_invoker.project, elt_context.session)
-        # A loader backend starts a process for each write, so write once per run.
-        defer = isinstance(state_service.state_store_manager, LoaderStateStoreManager)
         plugin_invoker.add_output_handler(
             plugin_invoker.StdioSource.STDOUT,
-            BookmarkWriter(
-                elt_context.job,
-                elt_context.session,
-                payload_flag,
-                state_service,
-                defer=defer,
-            ),
+            BookmarkWriter(elt_context.job, elt_context.session, payload_flag),
         )
