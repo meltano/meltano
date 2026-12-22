@@ -104,22 +104,21 @@ class BookmarkWriter:
             self.deferred_state = new_state
             return
 
-        self.persist(new_state)
+        self.persist(self.job, new_state)
 
     def close(self) -> None:
         """Persist the last state that `writeline` deferred."""
-        if self.deferred_state:
-            self.persist(self.deferred_state)
+        if self.job and self.deferred_state:
+            self.persist(self.job, self.deferred_state)
             self.deferred_state = None
 
-    def persist(self, new_state: dict) -> None:
+    def persist(self, job: Job, new_state: dict) -> None:
         """Persist a state to the job and to the state backend.
 
         Args:
+            job: the job of the run
             new_state: the Singer state to persist
         """
-        job = self.job
-        assert job  # noqa: S101
         job.payload[SINGER_STATE_KEY] = new_state
         job.payload_flags = Payload(max(self.payload_flag, job.payload_flags))
 
