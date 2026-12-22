@@ -151,10 +151,10 @@ def meltano_state(project: Project, ctx: click.Context) -> None:
         if "state" in loader.capabilities
         and not (backend_uri.scheme == LOADER and backend_uri.netloc == loader.name)
     ]:
-        logger.info(
+        logger.warning(
             "Loaders %s keep the state of their own pipelines, which `meltano state` "
-            "does not read. To work on that state, set `state_backend.uri` to "
-            "`loader://<loader name>`.",
+            "does not read. To work on that state, run the command with "
+            "`MELTANO_STATE_BACKEND_URI=loader://<loader name>`.",
             ", ".join(state_loaders),
         )
 

@@ -239,7 +239,8 @@ When the loader has no state for a pipeline, the run reads it from the configure
 So a pipeline continues from its last state when its loader starts to declare the `state` capability.
 
 `meltano state` commands use the configured state backend only, so they do not read or change the state that a loader keeps for its own pipelines.
-They log the names of these loaders.
+They log a warning that names these loaders.
+To work on the state of a loader, run the command with `MELTANO_STATE_BACKEND_URI=loader://<loader name>`.
 To remove `state` from the capabilities of a loader, so that its pipelines use the configured state backend, override `capabilities` for the loader in `meltano.yml`.
 
 #### Loader as the configured state backend
