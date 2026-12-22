@@ -2,7 +2,6 @@
 
 from __future__ import annotations
 
-import copy
 import functools
 import json
 import sys
@@ -138,7 +137,8 @@ def merge_state_message(line: bytes, state: dict) -> bytes:
 
     Args:
         line: A Singer message.
-        state: The state to merge the value onto.
+        state: The state to merge the value onto. It keeps the merged value, so
+            that a later partial state keeps the bookmarks of an earlier one.
 
     Returns:
         The message, with the merged state if it is a `STATE` message.
@@ -152,7 +152,7 @@ def merge_state_message(line: bytes, state: dict) -> bytes:
     if message["type"] != "STATE":
         return line
 
-    message["value"] = merge(message["value"], copy.deepcopy(state))
+    message["value"] = merge(message["value"], state)
     return f"{json.dumps(message)}\n".encode()
 
 

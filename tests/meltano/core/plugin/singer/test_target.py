@@ -46,7 +46,19 @@ def test_merge_state_message(message: dict, expected: dict) -> None:
     merged = merge_state_message(line, state)
 
     assert json.loads(merged) == expected
-    assert state == {"bookmarks": {"users": {"id": 1}, "orders": {"id": 7}}}
+
+
+def test_merge_state_message_keeps_earlier_states() -> None:
+    state = {"bookmarks": {"users": {"id": 3}, "orders": {"id": 2}}}
+    first = {"type": "STATE", "value": {"bookmarks": {"users": {"id": 5}}}}
+    second = {"type": "STATE", "value": {"bookmarks": {"orders": {"id": 4}}}}
+
+    merge_state_message(f"{json.dumps(first)}\n".encode(), state)
+    merged = merge_state_message(f"{json.dumps(second)}\n".encode(), state)
+
+    assert json.loads(merged)["value"] == {
+        "bookmarks": {"users": {"id": 5}, "orders": {"id": 4}},
+    }
 
 
 class TestBookmarkWriter:
