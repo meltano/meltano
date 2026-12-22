@@ -110,7 +110,7 @@ class ELBContext(ELContextProtocol):
         self.catalog = None
 
         self.base_output_logger = base_output_logger
-        self.loader: ProjectPlugin | None = None
+        self.loader: PluginContext | None = None
 
 
 class ELBContextBuilder:
@@ -371,7 +371,12 @@ class ExtractLoadBlocks(BlockSet[SingerBlock]):
                 self.tail,
             )
             self.context.job = Job(job_name=state_id)
-            self.context.loader = self.blocks[-1].invoker.plugin
+            loader = self.blocks[-1].invoker
+            self.context.loader = PluginContext(
+                plugin=loader.plugin,
+                settings_service=loader.settings_service,
+                session=self.context.session,
+            )
             if self.context.run_id:
                 self.context.job.run_id = self.context.run_id
 

@@ -33,7 +33,7 @@ if t.TYPE_CHECKING:
 
     from sqlalchemy.orm import Session
 
-    from meltano.core.plugin.project_plugin import ProjectPlugin
+    from meltano.core.elt_context import PluginContext
     from meltano.core.state_store.base import StateStoreManager
 
 logger = structlog.getLogger(__name__)
@@ -57,7 +57,7 @@ class StateService:
         self,
         project: Project | None = None,
         session: Session | None = None,
-        loader: ProjectPlugin | None = None,
+        loader: PluginContext | None = None,
     ):
         """Create a StateService object.
 

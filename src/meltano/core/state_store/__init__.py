@@ -25,7 +25,7 @@ else:
 if t.TYPE_CHECKING:
     from sqlalchemy.orm import Session
 
-    from meltano.core.plugin.project_plugin import ProjectPlugin
+    from meltano.core.elt_context import PluginContext
     from meltano.core.project_settings_service import ProjectSettingsService
 
 if sys.version_info >= (3, 12):
@@ -147,7 +147,7 @@ def state_store_manager_from_project_settings(
 
 def state_store_manager_for_loader(
     settings_service: ProjectSettingsService,
-    loader: ProjectPlugin,
+    loader: PluginContext,
     session: Session | None = None,
 ) -> StateStoreManager:
     """Return the StateStoreManager for the state of a pipeline into a loader.
@@ -165,17 +165,19 @@ def state_store_manager_for_loader(
         The relevant StateStoreManager instance.
     """
     configured = state_store_manager_from_project_settings(settings_service, session)
-    if "state" not in loader.capabilities or (
-        isinstance(configured, LoaderStateStoreManager)
-        and configured.loader.name == loader.name
-    ):
+    if "state" not in loader.capabilities:
         return configured
 
+    is_configured = (
+        isinstance(configured, LoaderStateStoreManager)
+        and configured.loader.name == loader.name
+    )
     return LoaderStateStoreManager(
         project=settings_service.project,
         loader_name=loader.name,
         session=session or project_engine(settings_service.project)[1](),
-        fallback=configured,
+        fallback=None if is_configured else configured,
+        settings_service=loader.settings_service,
     )
 
 

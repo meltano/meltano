@@ -28,6 +28,7 @@ if t.TYPE_CHECKING:
 
     from sqlalchemy.orm import Session
 
+    from meltano.core.plugin.settings_service import PluginSettingsService
     from meltano.core.project import Project
 
     if sys.version_info >= (3, 13):
@@ -76,6 +77,7 @@ class LoaderStateStoreManager(StateStoreManager):
         loader_name: str,
         session: Session,
         fallback: StateStoreManager | None = None,
+        settings_service: PluginSettingsService | None = None,
     ) -> None:
         """Initialize the manager.
 
@@ -84,6 +86,8 @@ class LoaderStateStoreManager(StateStoreManager):
             loader_name: The name of the loader that stores the state.
             session: The system database session, to read the loader settings.
             fallback: The backend to read a state from when the loader has none.
+            settings_service: The loader settings of the pipeline, if the state is
+                that of a run.
 
         Raises:
             LoaderStateError: If the loader does not declare the `state` capability.
@@ -91,6 +95,7 @@ class LoaderStateStoreManager(StateStoreManager):
         self.project = project
         self.session = session
         self.fallback = fallback
+        self.settings_service = settings_service
         # Each read starts the loader, so keep the states until the next write.
         self._states: dict[str, dict[str, t.Any]] | None = None
         self.loader = project.plugins.find_plugin(
@@ -197,7 +202,12 @@ class LoaderStateStoreManager(StateStoreManager):
         # A run of the same loader keeps its config file in the plugin run
         # directory under the same name, so use a directory of its own.
         with tempfile.TemporaryDirectory() as run_dir:
-            invoker = invoker_factory(self.project, self.loader, run_dir=Path(run_dir))
+            invoker = invoker_factory(
+                self.project,
+                self.loader,
+                run_dir=Path(run_dir),
+                plugin_settings_service=self.settings_service,
+            )
             async with invoker.prepared(self.session):
                 process = await invoker.invoke_async(
                     *args,

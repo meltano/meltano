@@ -95,10 +95,12 @@ class StubPlugins:
 
     The loader follows the contract of the `state` capability. It fails when it
     gets the input of Meltano in a state mode, as a loader that reads stdin would.
+    With a `database` setting, it keeps the states of that database in `databases`.
     """
 
     def __init__(self) -> None:
         self.store: dict[str, dict] = {}
+        self.databases: dict[str, dict[str, dict]] = {}
         self.error: str | None = None
         self.log: str | None = None
         self.reads = 0
@@ -124,8 +126,10 @@ class StubPlugins:
             messages = [*TAP_OUTPUT, {"type": "STATE", "value": state}]
             return StubProcess(json.dumps(message) for message in messages)
 
-        if options.config and not options.config.exists():
-            return StubProcess(returncode=1, error=f"No file {options.config}")
+        store = self.store
+        config = json.loads(options.config.read_text()) if options.config else {}
+        if "database" in config:
+            store = self.databases.setdefault(config["database"], {})
 
         state_mode = options.read_state or options.write_state
         if self.error or (
@@ -135,16 +139,14 @@ class StubPlugins:
 
         if options.read_state:
             self.reads += 1
-            return StubProcess(
-                [*([self.log] if self.log else []), json.dumps(self.store)]
-            )
+            return StubProcess([*([self.log] if self.log else []), json.dumps(store)])
 
         if options.write_state:
             for state_id, state in json.loads(options.write_state.read_text()).items():
                 if state:
-                    self.store[state_id] = state
+                    store[state_id] = state
                 else:
-                    self.store.pop(state_id, None)
+                    store.pop(state_id, None)
             return StubProcess()
 
         last_state: dict = {}
@@ -157,7 +159,7 @@ class StubPlugins:
 
         def on_close() -> None:
             if options.state_id and last_state:
-                self.store[options.state_id] = last_state
+                store[options.state_id] = last_state
 
         process = StubProcess(on_message=on_message, on_close=on_close)
         return process
@@ -473,6 +475,40 @@ class TestLoaderStateWithConfiguredBackend:
         assert result.exit_code == 0, result.output
 
         assert stubs.store == {state_id: configured_state}
+
+    @pytest.mark.parametrize(
+        ("args", "bookmarks"),
+        (
+            pytest.param([], {"orders": {"id": 7}}, id="run"),
+            pytest.param(
+                ["--full-refresh"],
+                {"users": {"id": 1}, "orders": {"id": 7}},
+                id="merge-run",
+            ),
+        ),
+    )
+    @pytest.mark.parametrize("backend", ("systemdb", "loader://target-stub"))
+    def test_run_reads_state_with_extractor_settings(
+        self,
+        cli_runner: MeltanoCliRunner,
+        target_stub: ProjectPlugin,
+        project_function: Project,
+        stubs: StubPlugins,
+        args: list[str],
+        bookmarks: dict[str, t.Any],
+        backend: str,
+    ) -> None:
+        project_function.settings.set(["state_backend", "uri"], backend)
+        target_stub.config["database"] = "$MELTANO_EXTRACTOR_NAMESPACE"
+        project_function.plugins.update_plugin(target_stub)
+        stubs.databases["tap_stub"] = {
+            STATE_ID: {"bookmarks": {"orders": {"id": 7}}},
+        }
+
+        result = cli_runner.invoke(cli, ["run", *args, "tap-stub", "target-stub"])
+        assert result.exit_code == 0, result.output
+
+        assert stubs.databases == {"tap_stub": {STATE_ID: {"bookmarks": bookmarks}}}
 
     def test_merge_run_keeps_bookmarks_of_configured_backend(
         self,

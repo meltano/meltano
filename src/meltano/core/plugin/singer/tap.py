@@ -17,7 +17,6 @@ from itertools import takewhile
 import structlog
 
 from meltano.core.behavior.hookable import hook
-from meltano.core.elt_context import PluginContext
 from meltano.core.logging import capture_subprocess_output
 from meltano.core.logging.output_logger import OutputLogger
 from meltano.core.plugin.error import PluginExecutionError, PluginLacksCapabilityError
@@ -46,7 +45,7 @@ if t.TYPE_CHECKING:
 
     from sqlalchemy.orm import Session
 
-    from meltano.core.plugin.project_plugin import ProjectPlugin
+    from meltano.core.elt_context import PluginContext
     from meltano.core.plugin_invoker import PluginInvoker
     from meltano.core.project import Project
 
@@ -296,16 +295,12 @@ class SingerTap(SingerPlugin):
             logger.info("Found state in %s", custom_state_filename)
             return
 
-        loader = elt_context.loader
-        if isinstance(loader, PluginContext):
-            loader = loader.plugin
-
         # the `state.json` is stored in a state backend
         if state := self.get_singer_state(
             project=elt_context.project,
             session=elt_context.session,  # ty:ignore[invalid-argument-type]
             job_name=elt_context.job.job_name,
-            loader=loader,
+            loader=elt_context.loader,
         ):
             with state_path.open("w") as state_file:
                 json.dump(state, state_file, indent=2)
@@ -318,7 +313,7 @@ class SingerTap(SingerPlugin):
         project: Project,
         session: Session,
         job_name: str,
-        loader: ProjectPlugin | None = None,
+        loader: PluginContext | None = None,
     ) -> dict | None:
         """Get the state for the given job.
 

@@ -290,7 +290,7 @@ class SingerTarget(SingerPlugin):
         with StateService(
             plugin_invoker.project,
             elt_context.session,
-            loader=plugin_invoker.plugin,
+            loader=elt_context.loader,
         ) as state_service:
             state = state_service.get_state(state_id).get(SINGER_STATE_KEY, {})
         plugin_invoker.stdin_transform = functools.partial(
@@ -329,7 +329,7 @@ class SingerTarget(SingerPlugin):
         state_service = StateService(
             plugin_invoker.project,
             elt_context.session,
-            loader=plugin_invoker.plugin,
+            loader=elt_context.loader,
         )
         # A loader backend starts a process for each write, so write once per run.
         defer = isinstance(state_service.state_store_manager, LoaderStateStoreManager)
