@@ -226,6 +226,9 @@ A loader that declares the [`state` capability](/reference/plugin-definition-syn
 This needs no extra package or connection settings, because Meltano runs the loader with its own configuration to read and write state.
 Meltano passes `--state-namespace meltano` to the loader, so a SQL loader keeps the state in a `meltano` schema.
 
+A `meltano state` command runs the loader outside a pipeline, so Meltano does not set the [pipeline environment variables](/guide/integration#pipeline-environment-variables), such as `MELTANO_EXTRACTOR_NAMESPACE`.
+If the loader configuration uses them, set them for the command, for example `MELTANO_EXTRACTOR_NAMESPACE=tap_github meltano state list`.
+
 #### State of the loader pipelines
 
 In `meltano run`, `meltano el` and `meltano elt`, a loader that declares the `state` capability can also keep the state of its own pipelines, next to the configured state backend.
