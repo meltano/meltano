@@ -174,6 +174,7 @@ class SingerTarget(SingerPlugin):
                 {"label": "Read-write", "value": STATE_STORE_READ_WRITE},
             ],
         ),
+        SettingDefinition(name="_state_namespace", value=STATE_NAMESPACE),
     ]
 
     @override
@@ -188,7 +189,12 @@ class SingerTarget(SingerPlugin):
         """
         args: list[str | Path] = ["--config", plugin_invoker.files["config"]]
         if state_id := self.stored_state_id(plugin_invoker):
-            args += ["--state-id", state_id, "--state-namespace", STATE_NAMESPACE]
+            args += [
+                "--state-id",
+                state_id,
+                "--state-namespace",
+                plugin_invoker.plugin_config_extras["_state_namespace"],
+            ]
         return args
 
     def stored_state_id(self, plugin_invoker: PluginInvoker) -> str | None:

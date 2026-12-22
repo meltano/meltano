@@ -233,7 +233,7 @@ class LoaderStateStoreManager(StateStoreManager):
                 process = await invoker.invoke_async(
                     *args,
                     "--state-namespace",
-                    STATE_NAMESPACE,
+                    invoker.plugin_config_extras["_state_namespace"],
                     stdin=asyncio.subprocess.DEVNULL,
                     stdout=asyncio.subprocess.PIPE,
                     stderr=asyncio.subprocess.PIPE,

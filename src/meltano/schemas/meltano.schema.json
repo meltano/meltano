@@ -724,6 +724,11 @@
                 ],
                 "default": "off",
                 "description": "Whether a loader that declares the `state` capability writes the state of its own pipelines (`write-only`), and whether runs also read the state from it (`read-write`)."
+              },
+              "state_namespace": {
+                "type": "string",
+                "default": "meltano",
+                "description": "The place in the destination where a loader that declares the `state` capability keeps states, such as a schema."
               }
             }
           }

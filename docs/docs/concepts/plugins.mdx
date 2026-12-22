@@ -769,6 +769,7 @@ To learn which loaders are [discoverable](#discoverable-plugins) and supported o
 Loaders support the following [extras](/guide/configuration#plugin-extras):
 
 - [`dialect`](#dialect-extra)
+- [`state_namespace`](#state-namespace-extra)
 - [`state_store`](#state-store-extra)
 
 #### `dialect` extra
@@ -816,6 +817,54 @@ export <LOADER>__DIALECT=<dialect>
 
 # For example:
 export TARGET_EXAMPLE_DB__DIALECT=example-db
+```
+
+  </TabItem>
+</Tabs>
+
+#### <a name="state-namespace-extra"></a>`state_namespace` extra
+
+- Setting: `_state_namespace`
+- [Environment variable](/guide/configuration#configuring-settings): `<LOADER>__STATE_NAMESPACE`, e.g. `TARGET_POSTGRES__STATE_NAMESPACE`
+- Default: `meltano`
+
+A loader's `state_namespace` [extra](/guide/configuration#plugin-extras) sets the place in the destination where a loader that declares the [`state` capability](/reference/plugin-definition-syntax#state-capability) keeps states, such as a schema.
+Meltano passes it to the loader as `--state-namespace`.
+
+Projects that load into the same database share the states in a namespace, so give each of these projects its own namespace.
+SQLite cannot create a schema, so set the extra to `main` for a SQLite loader.
+
+##### How to use
+
+Manage this extra:
+
+<Tabs className="meltano-tabs" queryString="meltano-tabs">
+  <TabItem className="meltano-tab-content" value="meltano.yml" label="meltano.yml" default>
+
+```yaml
+loaders:
+- name: target-postgres
+  state_namespace: meltano_analytics
+```
+
+  </TabItem>
+  <TabItem className="meltano-tab-content" value="terminal" label="terminal">
+
+```bash
+meltano config set <loader> _state_namespace <value>
+
+# For example:
+meltano config set target-postgres _state_namespace meltano_analytics
+```
+
+  </TabItem>
+  <TabItem className="meltano-tab-content" value="env" label="env">
+
+```bash
+export <LOADER>__STATE_NAMESPACE=<value>
+
+# For example:
+export TARGET_POSTGRES__STATE_NAMESPACE=meltano_analytics
 ```
 
   </TabItem>

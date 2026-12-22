@@ -156,7 +156,7 @@ Note: This capability must be declared in order to use incremental data replicat
 
 For loaders, declares that the plugin can store state in the destination. The loader must accept these CLI options:
 
-- `--state-namespace NAMESPACE`: the place in the destination that keeps the states, such as a schema. Meltano passes `meltano`.
+- `--state-namespace NAMESPACE`: the place in the destination that keeps the states, such as a schema. Meltano passes the [`state_namespace` extra](/concepts/plugins#state-namespace-extra) of the loader, `meltano` by default.
 - `--state-id STATE_ID`: during a load, store the latest non-empty Singer state as the state of `STATE_ID`, after the records that the state covers are written.
 - `--read-state`: print all stored states on stdout as one JSON object, `{"<state ID>": <Singer state>}`, or `{}` when there are none. Then exit without loading data.
 - `--write-state PATH`: read a JSON file of the same form and store each state in it. A value of `{}` deletes the state of that ID. Then exit without loading data.

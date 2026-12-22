@@ -224,7 +224,7 @@ If credentials are not provided via any of the above settings, Meltano will use 
 
 A loader that declares the [`state` capability](/reference/plugin-definition-syntax#state-capability) can store state in its own destination, such as a table in the data warehouse.
 This needs no extra package or connection settings, because Meltano runs the loader with its own configuration to read and write state.
-Meltano passes `--state-namespace meltano` to the loader, so a SQL loader keeps the state in a `meltano` schema.
+Meltano passes the [`state_namespace` extra](/concepts/plugins#state-namespace-extra) of the loader as `--state-namespace`, so a SQL loader keeps the state in a `meltano` schema by default.
 
 A `meltano state` command runs the loader outside a pipeline, so Meltano does not set the [pipeline environment variables](/guide/integration#pipeline-environment-variables), such as `MELTANO_EXTRACTOR_NAMESPACE`.
 If the loader configuration uses them, set them for the command, for example `MELTANO_EXTRACTOR_NAMESPACE=tap_github meltano state list`.
@@ -257,11 +257,11 @@ To go back, set the extra to `write-only` or `off`.
 The configured state backend has the current state, so you do not need to copy it.
 
 When the extra is `write-only` or `read-write`, Meltano passes `--state-id <state ID>` to the loader, and the loader writes the state after it loads the records that the state covers.
-The loader needs permission to create the `meltano` schema, or the schema must exist.
+The loader needs permission to create the schema of the `state_namespace` extra, or the schema must exist.
 In a run that merges state, such as a run with `--full-refresh` or `--state-strategy merge`, Meltano merges each state from the extractor onto the stored state before it passes the state to the loader.
 
 When the extra is `read-write`, a run fails if the loader has no state for its pipeline but the configured state backend has.
-This happens, for example, after the destination is dropped or replaced, or when step 2 was skipped.
+This happens, for example, after the destination is dropped or replaced, after the `state_namespace` extra changes, or when step 2 was skipped.
 Meltano does not choose between the two states for you:
 
 - To load from the beginning, run with `--full-refresh --state-strategy overwrite`.

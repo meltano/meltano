@@ -95,11 +95,14 @@ class StubPlugins:
 
     The loader follows the contract of the `state` capability. It fails when it
     gets the input of Meltano in a state mode, as a loader that reads stdin would.
-    With a `database` setting, it keeps the states of that database in `databases`.
+    It keeps the states of each namespace in `namespaces`, where `store` is the
+    `meltano` namespace. With a `database` setting, it keeps the states of that
+    database in `databases`.
     """
 
     def __init__(self) -> None:
         self.store: dict[str, dict] = {}
+        self.namespaces: dict[str, dict[str, dict]] = {"meltano": self.store}
         self.databases: dict[str, dict[str, dict]] = {}
         self.error: str | None = None
         self.log: str | None = None
@@ -117,6 +120,7 @@ class StubPlugins:
         parser.add_argument("--state-id")
         parser.add_argument("--read-state", action="store_true")
         parser.add_argument("--write-state", type=Path)
+        parser.add_argument("--state-namespace")
         options, _ = parser.parse_known_args([str(arg) for arg in args])
 
         if executable == "tap-stub":
@@ -127,6 +131,8 @@ class StubPlugins:
             return StubProcess(json.dumps(message) for message in messages)
 
         store = self.store
+        if options.state_namespace:
+            store = self.namespaces.setdefault(options.state_namespace, {})
         config = json.loads(options.config.read_text()) if options.config else {}
         if "database" in config:
             store = self.databases.setdefault(config["database"], {})
@@ -419,6 +425,26 @@ class TestLoaderStateWithConfiguredBackend:
 
         assert stubs.store == {STATE_ID: state}
         assert _configured_state(project_function) == state
+
+    def test_run_uses_state_namespace(
+        self,
+        cli_runner: MeltanoCliRunner,
+        monkeypatch: pytest.MonkeyPatch,
+        stubs: StubPlugins,
+    ) -> None:
+        monkeypatch.setenv("TARGET_STUB__STATE_STORE", "read-write")
+        monkeypatch.setenv("TARGET_STUB__STATE_NAMESPACE", "analytics")
+        stubs.namespaces["analytics"] = {
+            STATE_ID: {"bookmarks": {"orders": {"id": 7}}},
+        }
+
+        result = cli_runner.invoke(cli, ["run", "tap-stub", "target-stub"])
+        assert result.exit_code == 0, result.output
+
+        assert stubs.namespaces == {
+            "meltano": {},
+            "analytics": {STATE_ID: {"bookmarks": {"orders": {"id": 7}}}},
+        }
 
     @pytest.mark.skipif(
         platform.system() == "Windows",
