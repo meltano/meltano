@@ -335,7 +335,7 @@ class SingerTap(SingerPlugin):
                 state = state_service.get_state(job_name)
             except Exception as err:  # pragma: no cover
                 logger.error(  # noqa: TRY400
-                    err.args[0],
+                    str(err),
                     state_backend=state_service.state_store_manager.label,
                 )
                 msg = "Failed to retrieve state"

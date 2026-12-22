@@ -228,34 +228,45 @@ Meltano passes `--state-namespace meltano` to the loader, so a SQL loader keeps 
 
 #### State of the loader pipelines
 
-In `meltano run`, `meltano el` and `meltano elt`, a loader that declares the `state` capability keeps the state of its own pipelines, whatever the `state_backend.uri` setting is.
-The configured state backend keeps the state of the pipelines into other loaders.
+In `meltano run`, `meltano el` and `meltano elt`, a loader that declares the `state` capability can also keep the state of its own pipelines, next to the configured state backend.
+The [`state_store` extra](/concepts/plugins#state-store-extra) of the loader turns this on:
 
-Meltano passes `--state-id <state ID>` to the loader, and the loader writes the state after it loads the records that the state covers.
+| `state_store` | The loader writes the state | Runs read the state from |
+| --- | --- | --- |
+| `off` (default) | No | The configured state backend |
+| `write-only` | Yes | The configured state backend |
+| `read-write` | Yes | The loader |
+
+Meltano writes the state of each run to the configured state backend with all three values.
+
+To keep the state of the pipelines of a loader in its destination:
+
+1. Set the extra to `write-only`:
+
+   ```bash
+   meltano config set target-postgres _state_store write-only
+   ```
+
+2. Run each pipeline of the loader once, so that the loader writes the current state.
+3. Set the extra to `read-write`.
+
+To go back, set the extra to `write-only` or `off`.
+The configured state backend has the current state, so you do not need to copy it.
+
+When the extra is `write-only` or `read-write`, Meltano passes `--state-id <state ID>` to the loader, and the loader writes the state after it loads the records that the state covers.
+The loader needs permission to create the `meltano` schema, or the schema must exist.
 In a run that merges state, such as a run with `--full-refresh` or `--state-strategy merge`, Meltano merges each state from the extractor onto the stored state before it passes the state to the loader.
-To replace the stored state in a full refresh, run with `--full-refresh --state-strategy overwrite`.
 
-When the loader has no state for a pipeline, the run reads it from the configured state backend, and logs a warning.
-So a pipeline continues from its last state when its loader starts to declare the `state` capability.
+When the extra is `read-write`, a run fails if the loader has no state for its pipeline but the configured state backend has.
+This happens, for example, after the destination is dropped or replaced, or when step 2 was skipped.
+Meltano does not choose between the two states for you:
 
-After the switch, the configured state backend keeps that state, and Meltano does not update or delete it.
-A run reads it again whenever the loader has no state for the pipeline, for example after the destination is dropped or replaced.
-To make such a run start from the beginning, clear the old state once the loader keeps the state of the pipeline:
+- To load from the beginning, run with `--full-refresh --state-strategy overwrite`.
+- To continue from the state in the configured state backend, run once with the extra set to `write-only`.
 
-```bash
-meltano state clear dev:tap-gitlab-to-target-postgres
-```
-
-`meltano state` commands use the configured state backend only, so they do not read or change the state that a loader keeps for its own pipelines.
-They log a warning that names these loaders.
-To work on the state of a loader, run the command with `MELTANO_STATE_BACKEND_URI=loader://<loader name>`.
-To remove `state` from the capabilities of a loader, so that its pipelines use the configured state backend, override `capabilities` for the loader in `meltano.yml`.
-Copy the state of each pipeline to the configured state backend first, so that the pipeline continues from it:
-
-```bash
-MELTANO_STATE_BACKEND_URI=loader://target-postgres meltano state get dev:tap-gitlab-to-target-postgres
-meltano state set --force dev:tap-gitlab-to-target-postgres '<state>'
-```
+`meltano state` commands use the configured state backend only.
+For a loader with the extra set to `read-write`, a change that they make does not affect the runs of the loader, so they log a warning that names these loaders.
+To change the state that a loader reads, run the command with `MELTANO_STATE_BACKEND_URI=loader://<loader name>`.
 
 #### Loader as the configured state backend
 
@@ -266,6 +277,7 @@ meltano config set meltano state_backend.uri loader://target-snowflake
 ```
 
 The loader stores the Singer state of each state ID, so `meltano state get` and `meltano state set` work as with any other backend.
+The loader also writes the state of its own pipelines during the load, so it does not need the `state_store` extra.
 
 This backend does not lock state.
 Meltano already refuses to start a pipeline while another run of the same pipeline is in progress.

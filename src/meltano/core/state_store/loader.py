@@ -12,8 +12,6 @@ from concurrent.futures import ThreadPoolExecutor
 from contextlib import contextmanager
 from pathlib import Path
 
-from structlog.stdlib import get_logger
-
 from meltano.core.error import MeltanoError
 from meltano.core.job_state import SINGER_STATE_KEY
 from meltano.core.plugin import PluginType
@@ -38,10 +36,13 @@ if t.TYPE_CHECKING:
     else:
         from typing_extensions import Generator
 
-logger = get_logger(__name__)
-
 LOADER = "loader"
 STATE_NAMESPACE = "meltano"
+
+# The values of the `state_store` extra of a loader.
+STATE_STORE_OFF = "off"
+STATE_STORE_WRITE_ONLY = "write-only"
+STATE_STORE_READ_WRITE = "read-write"
 
 
 class LoaderStateError(MeltanoError):
@@ -80,7 +81,7 @@ class LoaderStateStoreManager(StateStoreManager):
         project: Project,
         loader_name: str,
         session: Session,
-        fallback: StateStoreManager | None = None,
+        configured: StateStoreManager | None = None,
         settings_service: PluginSettingsService | None = None,
     ) -> None:
         """Initialize the manager.
@@ -89,7 +90,8 @@ class LoaderStateStoreManager(StateStoreManager):
             project: The project that holds the loader.
             loader_name: The name of the loader that stores the state.
             session: The system database session, to read the loader settings.
-            fallback: The backend to read a state from when the loader has none.
+            configured: The configured backend, which keeps a copy of each state.
+                A read fails for a state that only this backend has.
             settings_service: The loader settings of the pipeline, if the state is
                 that of a run.
 
@@ -98,7 +100,7 @@ class LoaderStateStoreManager(StateStoreManager):
         """
         self.project = project
         self.session = session
-        self.fallback = fallback
+        self.configured = configured
         self.settings_service = settings_service
         # Each read starts the loader, so keep the states until the next write.
         self._states: dict[str, dict[str, t.Any]] | None = None
@@ -129,20 +131,22 @@ class LoaderStateStoreManager(StateStoreManager):
     def get(self, state_id: str) -> MeltanoState | None:
         if (state := self._read_states().get(state_id)) is not None:
             return _meltano_state(state_id, state)
-        if not self.fallback or (fallback_state := self.fallback.get(state_id)) is None:
-            return None
-
-        logger.warning(
-            "Loader '%s' has no state for '%s', so the run continues from the "
-            "state in the configured state backend (%s). If the destination was "
-            "dropped or replaced, run `meltano state clear %s` to start from the "
-            "beginning instead.",
-            self.loader.name,
-            state_id,
-            self.fallback.label,
-            state_id,
-        )
-        return fallback_state
+        if self.configured and self.configured.get(state_id) is not None:
+            msg = (
+                f"Loader '{self.loader.name}' has no state for '{state_id}', but "
+                f"the configured state backend ({self.configured.label}) has"
+            )
+            raise LoaderStateError(
+                msg,
+                instruction=(
+                    "If the destination was dropped or replaced, run with "
+                    "`--full-refresh --state-strategy overwrite` to load from the "
+                    "beginning. To continue from the state in the configured "
+                    "backend, run once with the `state_store` extra of the loader "
+                    f"set to `{STATE_STORE_WRITE_ONLY}`"
+                ),
+            )
+        return None
 
     @override
     def delete(self, state_id: str) -> None:
@@ -169,8 +173,8 @@ class LoaderStateStoreManager(StateStoreManager):
 
     @override
     def close(self) -> None:
-        if self.fallback:
-            self.fallback.close()
+        if self.configured:
+            self.configured.close()
 
     @override
     @contextmanager

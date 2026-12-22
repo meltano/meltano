@@ -163,7 +163,7 @@ For loaders, declares that the plugin can store state in the destination. The lo
 
 `--read-state` and `--write-state` cannot be combined. In these modes, the loader reads nothing from stdin, prints nothing else on stdout, and exits with a non-zero code on an error. The loader stores the plain Singer state that the extractor emits. Meltano does not lock state, so the loader needs no lock.
 
-In `meltano run`, `meltano el` and `meltano elt`, a loader with this capability keeps the state of its own pipelines. It can also be the [state backend](/concepts/state_backends#loader) of the project.
+In `meltano run`, `meltano el` and `meltano elt`, a loader with this capability can keep the state of its own pipelines, with the [`state_store` extra](/concepts/plugins#state-store-extra). It can also be the [state backend](/concepts/state_backends#loader) of the project.
 
 ### `about` capability
 

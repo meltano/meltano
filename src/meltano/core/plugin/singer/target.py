@@ -8,18 +8,27 @@ import json
 import sys
 import typing as t
 from datetime import datetime, timezone
+from urllib.parse import urlparse
 
 from structlog.stdlib import get_logger
 
 from meltano.core.behavior.hookable import hook
 from meltano.core.job import Payload
-from meltano.core.setting_definition import SettingDefinition
+from meltano.core.setting_definition import SettingDefinition, SettingKind
 from meltano.core.state_service import (
     SINGER_STATE_KEY,
     StatePersistenceError,
     StateService,
 )
-from meltano.core.state_store.loader import STATE_NAMESPACE, LoaderStateStoreManager
+from meltano.core.state_store.loader import (
+    LOADER,
+    STATE_NAMESPACE,
+    STATE_STORE_OFF,
+    STATE_STORE_READ_WRITE,
+    STATE_STORE_WRITE_ONLY,
+    LoaderStateError,
+    LoaderStateStoreManager,
+)
 from meltano.core.utils import merge
 
 from . import PluginType, SingerPlugin
@@ -179,6 +188,16 @@ class SingerTarget(SingerPlugin):
     EXTRA_SETTINGS: t.ClassVar[list[SettingDefinition]] = [
         *SingerPlugin.EXTRA_SETTINGS,
         SettingDefinition(name="_dialect", value="$MELTANO_LOADER_NAMESPACE"),
+        SettingDefinition(
+            name="_state_store",
+            kind=SettingKind.OPTIONS,
+            value=STATE_STORE_OFF,
+            options=[
+                {"label": "Off", "value": STATE_STORE_OFF},
+                {"label": "Write-only", "value": STATE_STORE_WRITE_ONLY},
+                {"label": "Read-write", "value": STATE_STORE_READ_WRITE},
+            ],
+        ),
     ]
 
     @override
@@ -199,22 +218,51 @@ class SingerTarget(SingerPlugin):
     def stored_state_id(self, plugin_invoker: PluginInvoker) -> str | None:
         """Get the ID of the state that the target stores itself.
 
-        The target stores the state of its pipeline when it declares the `state`
-        capability.
+        The target stores the state of its pipeline when its `state_store` extra is
+        `write-only` or `read-write`, or when it is the configured state backend.
 
         Args:
             plugin_invoker: PluginInvoker running this target.
 
         Returns:
             The state ID of the pipeline, or None if the target does not store it.
+
+        Raises:
+            LoaderStateError: If the extra is set on a target that does not declare
+                the `state` capability.
         """
         elt_context = plugin_invoker.context
         if not elt_context or not elt_context.job:
             return None
 
-        if "state" in plugin_invoker.capabilities:
+        if self.is_state_backend(plugin_invoker):
             return elt_context.job.job_name
-        return None
+
+        if plugin_invoker.plugin_config_extras["_state_store"] == STATE_STORE_OFF:
+            return None
+
+        if "state" not in plugin_invoker.capabilities:
+            msg = f"Loader '{plugin_invoker.plugin.name}' cannot store state"
+            raise LoaderStateError(
+                msg,
+                instruction=(
+                    "Set the `state_store` extra only on a loader that declares "
+                    "the `state` capability"
+                ),
+            )
+        return elt_context.job.job_name
+
+    def is_state_backend(self, plugin_invoker: PluginInvoker) -> bool:
+        """Get whether the target is the configured state backend.
+
+        Args:
+            plugin_invoker: PluginInvoker running this target.
+
+        Returns:
+            Whether the `state_backend.uri` setting names the target.
+        """
+        uri = urlparse(plugin_invoker.project.settings.get("state_backend.uri"))
+        return uri.scheme == LOADER and uri.netloc == plugin_invoker.plugin.name
 
     @property
     @override
@@ -317,7 +365,7 @@ class SingerTarget(SingerPlugin):
         if not elt_context or not elt_context.job or not elt_context.session:
             return
 
-        if self.stored_state_id(plugin_invoker):
+        if self.is_state_backend(plugin_invoker):
             return
 
         payload_flag = (
@@ -326,11 +374,7 @@ class SingerTarget(SingerPlugin):
             else Payload.STATE
         )
 
-        state_service = StateService(
-            plugin_invoker.project,
-            elt_context.session,
-            loader=elt_context.loader,
-        )
+        state_service = StateService(plugin_invoker.project, elt_context.session)
         # A loader backend starts a process for each write, so write once per run.
         defer = isinstance(state_service.state_store_manager, LoaderStateStoreManager)
         plugin_invoker.add_output_handler(

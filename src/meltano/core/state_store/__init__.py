@@ -15,7 +15,11 @@ from meltano.core.db import project_engine
 from meltano.core.error import MeltanoError
 from meltano.core.state_store.base import MeltanoState, StateStoreManager
 from meltano.core.state_store.db import DBStateStoreManager
-from meltano.core.state_store.loader import LOADER, LoaderStateStoreManager
+from meltano.core.state_store.loader import (
+    LOADER,
+    STATE_STORE_READ_WRITE,
+    LoaderStateStoreManager,
+)
 
 if sys.version_info >= (3, 11):
     from enum import StrEnum
@@ -150,11 +154,11 @@ def state_store_manager_for_loader(
     loader: PluginContext,
     session: Session | None = None,
 ) -> StateStoreManager:
-    """Return the StateStoreManager for the state of a pipeline into a loader.
+    """Return the StateStoreManager that a pipeline into a loader reads state from.
 
-    A loader that declares the `state` capability keeps the state of its own
-    pipelines. A pipeline that the loader has no state for reads it from the
-    configured backend, so a loader that starts to keep state continues from it.
+    A pipeline reads its state from its loader when the loader is the configured
+    backend, or when the `state_store` extra of the loader is `read-write`. The
+    configured backend then still keeps a copy of the state.
 
     Args:
         settings_service: the settings service to use
@@ -165,18 +169,21 @@ def state_store_manager_for_loader(
         The relevant StateStoreManager instance.
     """
     configured = state_store_manager_from_project_settings(settings_service, session)
-    if "state" not in loader.capabilities:
-        return configured
-
     is_configured = (
         isinstance(configured, LoaderStateStoreManager)
         and configured.loader.name == loader.name
     )
+    if (
+        not is_configured
+        and loader.get_config("_state_store") != STATE_STORE_READ_WRITE
+    ):
+        return configured
+
     return LoaderStateStoreManager(
         project=settings_service.project,
         loader_name=loader.name,
         session=session or project_engine(settings_service.project)[1](),
-        fallback=None if is_configured else configured,
+        configured=None if is_configured else configured,
         settings_service=loader.settings_service,
     )
 

@@ -36,8 +36,9 @@ from meltano.core.block.block_parser import BlockParser
 from meltano.core.db import project_engine
 from meltano.core.job import Payload
 from meltano.core.plugin import PluginType
+from meltano.core.plugin.settings_service import PluginSettingsService
 from meltano.core.state_service import InvalidJobStateError, StateService
-from meltano.core.state_store.loader import LOADER
+from meltano.core.state_store.loader import LOADER, STATE_STORE_READ_WRITE
 
 if sys.version_info >= (3, 12):
     from typing import override  # noqa: ICN003
@@ -148,13 +149,15 @@ def meltano_state(project: Project, ctx: click.Context) -> None:
     if state_loaders := [
         loader.name
         for loader in project.plugins.get_plugins_of_type(PluginType.LOADERS)
-        if "state" in loader.capabilities
+        if PluginSettingsService(project, loader).get("_state_store")
+        == STATE_STORE_READ_WRITE
         and not (backend_uri.scheme == LOADER and backend_uri.netloc == loader.name)
     ]:
         logger.warning(
-            "Loaders %s keep the state of their own pipelines, which `meltano state` "
-            "does not read. To work on that state, run the command with "
-            "`MELTANO_STATE_BACKEND_URI=loader://<loader name>`.",
+            "Loaders %s read the state of their own pipelines from their "
+            "destinations, so `meltano state` changes to that state do not affect "
+            "their runs. To change the state that a loader reads, run the command "
+            "with `MELTANO_STATE_BACKEND_URI=loader://<loader name>`.",
             ", ".join(state_loaders),
         )
 

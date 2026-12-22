@@ -714,6 +714,16 @@
               "dialect": {
                 "type": "string",
                 "description": "The name of the dialect of the target database, so that transformers in the same pipeline can determine the type of database to connect to."
+              },
+              "state_store": {
+                "type": "string",
+                "enum": [
+                  "off",
+                  "write-only",
+                  "read-write"
+                ],
+                "default": "off",
+                "description": "Whether a loader that declares the `state` capability writes the state of its own pipelines (`write-only`), and whether runs also read the state from it (`read-write`)."
               }
             }
           }
