@@ -44,7 +44,6 @@ else:
     from typing_extensions import override
 
 if t.TYPE_CHECKING:
-    from meltano.core.block.extract_load import ExtractLoadBlocks
     from meltano.core.elt_context import PluginContext
     from meltano.core.project import Project
 
@@ -93,6 +92,19 @@ prompt_for_confirmation = partial(
 )
 
 
+def _warn_if_loader_reads_state(project: Project, loader: PluginContext) -> None:
+    reads_state = loader.get_config("_state_mode") == STATE_MODE_READ_WRITE
+    if reads_state and not is_state_backend(project, loader.name):
+        logger.warning(
+            "Loader '%s' reads the state of its own pipelines from its "
+            "destination, so a `meltano state` change to that state does not "
+            "affect its runs. To change the state that the loader reads, also "
+            "run the command with `MELTANO_STATE_BACKEND_URI=loader://%s`.",
+            loader.name,
+            loader.name,
+        )
+
+
 def state_service_from_state_id(project: Project, state_id: str) -> StateService | None:
     """Instantiate by parsing a state_id."""
     state_id_re = re.compile(
@@ -119,23 +131,11 @@ def state_service_from_state_id(project: Project, state_id: str) -> StateService
             project.activate_environment(match["env"])
             blocks = [match["tap"], match["target"]]
             parser = BlockParser(logger, project, blocks)
-            block = t.cast("ExtractLoadBlocks", next(parser.find_blocks()))
-            state_service = block.state_service
-            loader = t.cast("PluginContext", block.context.loader)
-            reads_state = loader.get_config("_state_mode") == STATE_MODE_READ_WRITE
-            if reads_state and not is_state_backend(project, loader.name):
-                logger.warning(
-                    "Loader '%s' reads the state of its own pipelines from its "
-                    "destination, so a `meltano state` change to that state does not "
-                    "affect its runs. To change the state that the loader reads, also "
-                    "run the command with `MELTANO_STATE_BACKEND_URI=loader://%s`.",
-                    loader.name,
-                    loader.name,
-                )
+            block = next(parser.find_blocks())
+            _warn_if_loader_reads_state(project, block.context.loader)  # type: ignore[arg-type]  # ty:ignore[invalid-argument-type]
+            return block.state_service  # type: ignore[union-attr]  # ty:ignore[unresolved-attribute]  # noqa: TRY300
         except Exception:  # noqa: BLE001
             logger.warning("No plugins found for provided state_id.")
-        else:
-            return state_service
     # If provided state_id does not match convention (i.e., run via "meltano el"),
     # use the standalone StateService in the CLI context.
     return None
