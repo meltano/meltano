@@ -19,6 +19,7 @@ from meltano.core.state_store.loader import (
     LOADER,
     STATE_STORE_READ_WRITE,
     LoaderStateStoreManager,
+    is_state_backend,
 )
 
 if sys.version_info >= (3, 11):
@@ -152,7 +153,6 @@ def state_store_manager_from_project_settings(
 def state_store_manager_for_loader(
     settings_service: ProjectSettingsService,
     loader: PluginContext,
-    session: Session | None = None,
 ) -> StateStoreManager:
     """Return the StateStoreManager that a pipeline into a loader reads state from.
 
@@ -163,16 +163,15 @@ def state_store_manager_for_loader(
     Args:
         settings_service: the settings service to use
         loader: the loader of the pipeline
-        session: the session to use if using default systemdb state backend
 
     Returns:
         The relevant StateStoreManager instance.
     """
-    configured = state_store_manager_from_project_settings(settings_service, session)
-    is_configured = (
-        isinstance(configured, LoaderStateStoreManager)
-        and configured.loader.name == loader.name
+    configured = state_store_manager_from_project_settings(
+        settings_service,
+        loader.session,
     )
+    is_configured = is_state_backend(settings_service.project, loader.name)
     if (
         not is_configured
         and loader.get_config("_state_store") != STATE_STORE_READ_WRITE
@@ -182,7 +181,7 @@ def state_store_manager_for_loader(
     return LoaderStateStoreManager(
         project=settings_service.project,
         loader_name=loader.name,
-        session=session or project_engine(settings_service.project)[1](),
+        session=loader.session,
         configured=None if is_configured else configured,
         settings_service=loader.settings_service,
     )

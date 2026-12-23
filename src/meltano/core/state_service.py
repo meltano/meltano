@@ -141,11 +141,7 @@ class StateService:
         """
         if not self._state_store_manager:
             self._state_store_manager = (
-                state_store_manager_for_loader(
-                    self.project.settings,
-                    self.loader,
-                    self.session,
-                )
+                state_store_manager_for_loader(self.project.settings, self.loader)
                 if self.loader
                 else state_store_manager_from_project_settings(
                     self.project.settings,

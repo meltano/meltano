@@ -371,12 +371,7 @@ class ExtractLoadBlocks(BlockSet[SingerBlock]):
                 self.tail,
             )
             self.context.job = Job(job_name=state_id)
-            loader = self.blocks[-1].invoker
-            self.context.loader = PluginContext(
-                plugin=loader.plugin,
-                settings_service=loader.settings_service,
-                session=self.context.session,
-            )
+            self.context.loader = self.blocks[-1].context
             if self.context.run_id:
                 self.context.job.run_id = self.context.run_id
 

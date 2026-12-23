@@ -7,7 +7,6 @@ import json
 import sys
 import typing as t
 from datetime import datetime, timezone
-from urllib.parse import urlparse
 
 from structlog.stdlib import get_logger
 
@@ -20,12 +19,11 @@ from meltano.core.state_service import (
     StateService,
 )
 from meltano.core.state_store.loader import (
-    LOADER,
-    STATE_NAMESPACE,
     STATE_STORE_OFF,
     STATE_STORE_READ_WRITE,
     STATE_STORE_WRITE_ONLY,
     LoaderStateError,
+    is_state_backend,
 )
 from meltano.core.utils import merge
 
@@ -174,7 +172,7 @@ class SingerTarget(SingerPlugin):
                 {"label": "Read-write", "value": STATE_STORE_READ_WRITE},
             ],
         ),
-        SettingDefinition(name="_state_namespace", value=STATE_NAMESPACE),
+        SettingDefinition(name="_state_namespace", value="meltano"),
     ]
 
     @override
@@ -217,7 +215,7 @@ class SingerTarget(SingerPlugin):
         if not elt_context or not elt_context.job:
             return None
 
-        if self.is_state_backend(plugin_invoker):
+        if is_state_backend(plugin_invoker.project, plugin_invoker.plugin.name):
             return elt_context.job.job_name
 
         if plugin_invoker.plugin_config_extras["_state_store"] == STATE_STORE_OFF:
@@ -233,18 +231,6 @@ class SingerTarget(SingerPlugin):
                 ),
             )
         return elt_context.job.job_name
-
-    def is_state_backend(self, plugin_invoker: PluginInvoker) -> bool:
-        """Get whether the target is the configured state backend.
-
-        Args:
-            plugin_invoker: PluginInvoker running this target.
-
-        Returns:
-            Whether the `state_backend.uri` setting names the target.
-        """
-        uri = urlparse(plugin_invoker.project.settings.get("state_backend.uri"))
-        return uri.scheme == LOADER and uri.netloc == plugin_invoker.plugin.name
 
     @property
     @override
@@ -335,7 +321,7 @@ class SingerTarget(SingerPlugin):
         if not elt_context or not elt_context.job or not elt_context.session:
             return
 
-        if self.is_state_backend(plugin_invoker):
+        if is_state_backend(plugin_invoker.project, plugin_invoker.plugin.name):
             return
 
         payload_flag = (

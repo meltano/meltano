@@ -11,6 +11,7 @@ import typing as t
 from concurrent.futures import ThreadPoolExecutor
 from contextlib import contextmanager, suppress
 from pathlib import Path
+from urllib.parse import urlparse
 
 from meltano.core.error import MeltanoError
 from meltano.core.job_state import SINGER_STATE_KEY
@@ -37,7 +38,6 @@ if t.TYPE_CHECKING:
         from typing_extensions import Generator
 
 LOADER = "loader"
-STATE_NAMESPACE = "meltano"
 
 # The values of the `state_store` extra of a loader.
 STATE_STORE_OFF = "off"
@@ -49,6 +49,20 @@ class LoaderStateError(MeltanoError):
     """The loader could not read or write state."""
 
 
+def is_state_backend(project: Project, loader_name: str) -> bool:
+    """Get whether the `state_backend.uri` setting names a loader.
+
+    Args:
+        project: The project that holds the loader.
+        loader_name: The name of the loader.
+
+    Returns:
+        Whether the loader is the configured state backend.
+    """
+    uri = urlparse(project.settings.get("state_backend.uri"))
+    return uri.scheme == LOADER and uri.netloc == loader_name
+
+
 def _singer_state(state: MeltanoState) -> dict[str, t.Any]:
     merged = json.loads(state.json_merged())
     if SINGER_STATE_KEY not in merged:
@@ -58,14 +72,6 @@ def _singer_state(state: MeltanoState) -> dict[str, t.Any]:
             instruction="A loader state backend stores only Singer state",
         )
     return merged[SINGER_STATE_KEY]
-
-
-def _meltano_state(state_id: str, state: dict[str, t.Any]) -> MeltanoState:
-    return MeltanoState(
-        state_id=state_id,
-        completed_state={SINGER_STATE_KEY: state},
-        partial_state={},
-    )
 
 
 class LoaderStateStoreManager(StateStoreManager):
@@ -130,7 +136,11 @@ class LoaderStateStoreManager(StateStoreManager):
     @override
     def get(self, state_id: str) -> MeltanoState | None:
         if (state := self._read_states().get(state_id)) is not None:
-            return _meltano_state(state_id, state)
+            return MeltanoState(
+                state_id=state_id,
+                completed_state={SINGER_STATE_KEY: state},
+                partial_state={},
+            )
         if self.configured and self.configured.get(state_id) is not None:
             msg = (
                 f"Loader '{self.loader.name}' has no state for '{state_id}', but "
@@ -154,10 +164,9 @@ class LoaderStateStoreManager(StateStoreManager):
 
     @override
     def get_state_ids(self, pattern: str | None = None) -> Iterable[str]:
-        state_ids = self._read_states()
-        if pattern is None:
-            return list(state_ids)
-        return [s for s in state_ids if fnmatch.fnmatchcase(s, pattern)]
+        return [
+            s for s in self._read_states() if fnmatch.fnmatchcase(s, pattern or "*")
+        ]
 
     @override
     def set_all(self, states: Iterable[MeltanoState]) -> int:
@@ -179,15 +188,8 @@ class LoaderStateStoreManager(StateStoreManager):
     @override
     @contextmanager
     def acquire_lock(self, state_id: str, *, retry_seconds: float) -> Generator[None]:
-        """Do nothing, because the job table already blocks a concurrent run.
-
-        Meltano does not start a pipeline while another run of it is in progress,
-        and the loader cannot hold a lock across the read and the write of a merge.
-
-        Args:
-            state_id: The state ID to lock.
-            retry_seconds: The number of seconds to wait before a retry.
-        """
+        # Meltano does not start a pipeline while another run of it is in progress,
+        # and the loader cannot hold a lock across the read and the write of a merge.
         yield
 
     async def read_states_async(self) -> None:
