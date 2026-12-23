@@ -268,8 +268,13 @@ Meltano does not choose between the two states for you:
 - To continue from the state in the configured state backend, run once with the extra set to `write-only`.
 
 `meltano state` commands use the configured state backend only.
-For a loader with the extra set to `read-write`, a change that they make does not affect the runs of the loader, so they log a warning that names these loaders.
-To change the state that a loader reads, run the command with `MELTANO_STATE_BACKEND_URI=loader://<loader name>`.
+For a loader with the extra set to `read-write`, a change that they make does not affect the runs of the loader, so a command with a `meltano run` state ID of such a loader logs a warning.
+To change the state of such a pipeline, run the command twice, without and with `MELTANO_STATE_BACKEND_URI=loader://<loader name>`, so that the configured state backend and the loader have the same state:
+
+```bash
+meltano state set dev:tap-github-to-target-postgres --input-file state.json
+MELTANO_STATE_BACKEND_URI=loader://target-postgres meltano state set dev:tap-github-to-target-postgres --input-file state.json
+```
 
 #### Loader as the configured state backend
 

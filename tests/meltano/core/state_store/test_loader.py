@@ -406,10 +406,14 @@ def _configured_state(project: Project) -> dict:
         return state_service.get_state(STATE_ID).get("singer_state", {})
 
 
-def _set_configured_state(cli_runner: MeltanoCliRunner, state: dict) -> None:
+def _set_configured_state(
+    cli_runner: MeltanoCliRunner,
+    state: dict,
+    state_id: str = STATE_ID,
+) -> None:
     result = cli_runner.invoke(
         cli,
-        ["state", "set", "--force", STATE_ID, json.dumps({"singer_state": state})],
+        ["state", "set", "--force", state_id, json.dumps({"singer_state": state})],
     )
     assert result.exit_code == 0, result.output
 
@@ -668,32 +672,34 @@ class TestLoaderStateWithConfiguredBackend:
         }
 
     @pytest.mark.parametrize(
-        ("state_store", "warnings"), (("read-write", 1), ("write-only", 0))
+        ("backend", "state_store", "warns"),
+        (
+            pytest.param("systemdb", "read-write", True, id="read-write"),
+            pytest.param("systemdb", "write-only", False, id="write-only"),
+            pytest.param(
+                "loader://target-stub", "read-write", False, id="backend-loader"
+            ),
+        ),
     )
-    def test_state_command_names_read_loader(
+    def test_state_command_warns_about_read_loader(
         self,
         cli_runner: MeltanoCliRunner,
-        monkeypatch: pytest.MonkeyPatch,
+        project_function: Project,
+        backend: str,
         state_store: str,
-        warnings: int,
+        warns: bool,  # noqa: FBT001
     ) -> None:
-        monkeypatch.setenv("TARGET_STUB__STATE_STORE", state_store)
+        project_function.settings.set(["state_backend", "uri"], backend)
+        _set_configured_state(cli_runner, {"bookmarks": {}}, state_id="el-state")
+        with project_function.meltano_update() as meltano_yml:
+            env = next(e for e in meltano_yml.environments if e.name == "dev")
+            env.env["TARGET_STUB__STATE_STORE"] = state_store
 
-        result = cli_runner.invoke(cli, ["state", "list"])
+        result = cli_runner.invoke(
+            cli, ["state", "copy", "--force", "el-state", STATE_ID]
+        )
         assert result.exit_code == 0, result.output
-        assert result.stderr.count("Loaders target-stub read the state") == warnings
-
-
-@pytest.mark.usefixtures("manager")
-def test_state_command_skips_backend_loader(
-    cli_runner: MeltanoCliRunner,
-    monkeypatch: pytest.MonkeyPatch,
-) -> None:
-    monkeypatch.setenv("TARGET_STUB__STATE_STORE", "read-write")
-
-    result = cli_runner.invoke(cli, ["state", "list"])
-    assert result.exit_code == 0, result.output
-    assert "read the state of their own pipelines" not in result.stderr
+        assert ("Loader 'target-stub' reads the state" in result.stderr) is warns
 
 
 @pytest.mark.usefixtures("tap_stub")

@@ -25,7 +25,6 @@ from datetime import timezone as tz
 from functools import partial, reduce
 from operator import xor
 from pathlib import Path
-from urllib.parse import urlparse
 
 import click
 import structlog
@@ -35,8 +34,6 @@ from meltano.cli.utils import CliEnvironmentBehavior, InstrumentedCmd, Instrumen
 from meltano.core.block.block_parser import BlockParser
 from meltano.core.db import project_engine
 from meltano.core.job import Payload
-from meltano.core.plugin import PluginType
-from meltano.core.plugin.settings_service import PluginSettingsService
 from meltano.core.state_service import InvalidJobStateError, StateService
 from meltano.core.state_store.loader import LOADER, STATE_STORE_READ_WRITE
 
@@ -46,6 +43,8 @@ else:
     from typing_extensions import override
 
 if t.TYPE_CHECKING:
+    from meltano.core.block.extract_load import ExtractLoadBlocks
+    from meltano.core.elt_context import PluginContext
     from meltano.core.project import Project
 
 STATE_SERVICE_KEY = "state_service"
@@ -119,9 +118,26 @@ def state_service_from_state_id(project: Project, state_id: str) -> StateService
             project.activate_environment(match["env"])
             blocks = [match["tap"], match["target"]]
             parser = BlockParser(logger, project, blocks)
-            return next(parser.find_blocks()).state_service  # type: ignore[union-attr]  # ty:ignore[unresolved-attribute]
+            block = t.cast("ExtractLoadBlocks", next(parser.find_blocks()))
+            state_service = block.state_service
+            loader = t.cast("PluginContext", block.context.loader)
+            if (
+                loader.get_config("_state_store") == STATE_STORE_READ_WRITE
+                and project.settings.get("state_backend.uri")
+                != f"{LOADER}://{loader.name}"
+            ):
+                logger.warning(
+                    "Loader '%s' reads the state of its own pipelines from its "
+                    "destination, so a `meltano state` change to that state does not "
+                    "affect its runs. To change the state that the loader reads, also "
+                    "run the command with `MELTANO_STATE_BACKEND_URI=loader://%s`.",
+                    loader.name,
+                    loader.name,
+                )
         except Exception:  # noqa: BLE001
             logger.warning("No plugins found for provided state_id.")
+        else:
+            return state_service
     # If provided state_id does not match convention (i.e., run via "meltano el"),
     # use the standalone StateService in the CLI context.
     return None
@@ -144,22 +160,6 @@ def meltano_state(project: Project, ctx: click.Context) -> None:
     _, sessionmaker = project_engine(project)
     session = sessionmaker(future=True)
     ctx.obj[STATE_SERVICE_KEY] = ctx.with_resource(StateService(project, session))
-
-    backend_uri = urlparse(project.settings.get("state_backend.uri"))
-    if state_loaders := [
-        loader.name
-        for loader in project.plugins.get_plugins_of_type(PluginType.LOADERS)
-        if PluginSettingsService(project, loader).get("_state_store")
-        == STATE_STORE_READ_WRITE
-        and not (backend_uri.scheme == LOADER and backend_uri.netloc == loader.name)
-    ]:
-        logger.warning(
-            "Loaders %s read the state of their own pipelines from their "
-            "destinations, so `meltano state` changes to that state do not affect "
-            "their runs. To change the state that a loader reads, run the command "
-            "with `MELTANO_STATE_BACKEND_URI=loader://<loader name>`.",
-            ", ".join(state_loaders),
-        )
 
 
 @meltano_state.command(cls=InstrumentedCmd, name="list")
@@ -203,7 +203,7 @@ def copy_state(
     """Copy state to another job ID."""
     # Retrieve state for copying
     state_service: StateService = (
-        state_service_from_state_id(project, src_state_id) or ctx.obj[STATE_SERVICE_KEY]
+        state_service_from_state_id(project, dst_state_id) or ctx.obj[STATE_SERVICE_KEY]
     )
 
     state_service.copy_state(src_state_id, dst_state_id)
