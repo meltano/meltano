@@ -116,6 +116,7 @@ class StubPlugins:
 
     The loader follows the contract of the `state` capability. It keeps the states
     of each namespace in `namespaces`, where `store` is the `meltano` namespace.
+    With `tap_state`, the extractor emits that state in place of the state it gets.
     With `hang`, its `--read-state` process, in `hung`, runs until Meltano stops it.
     With `write_error`, its `--write-state` process fails with that error.
     """
@@ -125,6 +126,7 @@ class StubPlugins:
         self.namespaces: dict[str, dict[str, dict]] = {"meltano": self.store}
         self.log: str | None = None
         self.reads = 0
+        self.tap_state: dict | None = None
         self.hang = False
         self.hung: StubProcess | None = None
         self.write_error: str | None = None
@@ -144,7 +146,7 @@ class StubPlugins:
         options, _ = parser.parse_known_args([str(arg) for arg in args])
 
         if executable == "tap-stub":
-            state = (
+            state = self.tap_state or (
                 json.loads(options.state.read_text()) if options.state else TAP_STATE
             )
             messages = [*TAP_OUTPUT, {"type": "STATE", "value": state}]
@@ -440,35 +442,38 @@ class TestLoaderStateWithConfiguredBackend:
         assert stubs.store == {STATE_ID: state}
         assert _configured_state(project_function) == state
 
-    @pytest.mark.skipif(
-        platform.system() == "Windows",
-        reason="ELT is not supported on Windows",
+    @run_and_el
+    @pytest.mark.parametrize(
+        ("states", "state"),
+        (
+            pytest.param({}, TAP_STATE, id="first-run"),
+            pytest.param(
+                {STATE_ID: {"bookmarks": {"orders": {"id": 7}}}},
+                {"bookmarks": {"users": {"id": 1}, "orders": {"id": 7}}},
+                id="later-run",
+            ),
+        ),
     )
-    def test_el_merge_run_keeps_other_bookmarks(
+    def test_merge_run_reads_loader_state_once(
         self,
         cli_runner: MeltanoCliRunner,
         monkeypatch: pytest.MonkeyPatch,
         stubs: StubPlugins,
+        command: list[str],
+        states: dict[str, dict],
+        state: dict,
     ) -> None:
         monkeypatch.setenv("TARGET_STUB__STATE_MODE", "read-write")
-        stubs.store["el-state"] = {"bookmarks": {"orders": {"id": 7}}}
+        stubs.store.update(states)
+        stubs.tap_state = TAP_STATE
 
         result = cli_runner.invoke(
-            cli,
-            [
-                "el",
-                "tap-stub",
-                "target-stub",
-                "--state-id",
-                "el-state",
-                "--full-refresh",
-            ],
+            cli, [*command, "--state-strategy", "merge", "tap-stub", "target-stub"]
         )
         assert result.exit_code == 0, result.output
 
-        assert stubs.store == {
-            "el-state": {"bookmarks": {"users": {"id": 1}, "orders": {"id": 7}}},
-        }
+        assert stubs.store == {STATE_ID: state}
+        assert stubs.reads == 1
 
     @pytest.mark.parametrize("args", ([], ["--full-refresh"]))
     def test_read_fails_without_loader_state(

@@ -291,15 +291,17 @@ class SingerTarget(SingerPlugin):
         ):
             return
 
-        with StateService(
-            plugin_invoker.project,
-            elt_context.session,
-            loader=elt_context.loader,
-        ) as state_service:
-            state = await state_service.get_state_async(state_id)
+        if (state := elt_context.initial_state) is None:
+            with StateService(
+                plugin_invoker.project,
+                elt_context.session,
+                loader=elt_context.loader,
+            ) as state_service:
+                stored = await state_service.get_state_async(state_id)
+            state = stored.get(SINGER_STATE_KEY, {})
         plugin_invoker.stdin_transform = functools.partial(
             merge_state_message,
-            state=state.get(SINGER_STATE_KEY, {}),
+            state=state,
         )
 
     def setup_bookmark_writer(self, plugin_invoker: PluginInvoker) -> None:

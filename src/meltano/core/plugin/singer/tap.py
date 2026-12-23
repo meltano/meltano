@@ -296,12 +296,14 @@ class SingerTap(SingerPlugin):
             return
 
         # the `state.json` is stored in a state backend
-        if state := await self.get_singer_state(
+        state = await self.get_singer_state(
             project=elt_context.project,
             session=elt_context.session,  # ty:ignore[invalid-argument-type]
             job_name=elt_context.job.job_name,
             loader=elt_context.loader,
-        ):
+        )
+        elt_context.initial_state = state  # type: ignore[union-attr]  # ty:ignore[invalid-assignment]
+        if state:
             with state_path.open("w") as state_file:
                 json.dump(state, state_file, indent=2)
         else:
@@ -341,7 +343,7 @@ class SingerTap(SingerPlugin):
                 msg = "Failed to retrieve state"
                 raise PluginExecutionError(msg) from err
 
-            return state.get(SINGER_STATE_KEY)
+            return state.get(SINGER_STATE_KEY, {})
 
     @hook("before_invoke")
     async def discover_catalog_hook(
