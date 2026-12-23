@@ -9,7 +9,11 @@ import typing as t
 from meltano.core.behavior.canonical import Canonical
 from meltano.core.container.container_spec import ContainerSpec
 from meltano.core.error import Error
-from meltano.core.utils import expand_env_vars
+from meltano.core.utils import (
+    EnvironmentVariableNotSetError,
+    EnvVarMissingBehavior,
+    expand_env_vars,
+)
 
 if sys.version_info >= (3, 12):
     from typing import override  # noqa: ICN003
@@ -84,11 +88,16 @@ class Command(Canonical):
         """
         expanded = []
         for arg in shlex.split(self.args):
-            if value := expand_env_vars(arg, env):
-                expanded.append(value)
-
-            else:
-                raise UndefinedEnvVarError(name, arg)
+            try:
+                expanded.append(
+                    expand_env_vars(
+                        arg,
+                        env,
+                        if_missing=EnvVarMissingBehavior.raise_exception,
+                    ),
+                )
+            except EnvironmentVariableNotSetError:  # noqa: PERF203
+                raise UndefinedEnvVarError(name, arg) from None
 
         return expanded
 

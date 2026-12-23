@@ -71,3 +71,30 @@ class TestCommand:
                 name="cmd",
                 env={},
             )
+
+    def test_expanded_args_empty_literal(self) -> None:
+        expanded_args = Command.parse('some args --flag ""').expanded_args(
+            name="cmd",
+            env={},
+        )
+
+        assert expanded_args == ["some", "args", "--flag", ""]
+
+    def test_expanded_args_empty_env_var(self) -> None:
+        expanded_args = Command.parse(
+            "some args --flag ${ENV_VAR_ARG} $ENV_VAR_ARG",
+        ).expanded_args(
+            name="cmd",
+            env={
+                "ENV_VAR_ARG": "",
+            },
+        )
+
+        assert expanded_args == ["some", "args", "--flag", "", ""]
+
+    def test_undefined_env_var_embedded(self) -> None:
+        with pytest.raises(UndefinedEnvVarError):
+            Command.parse("some args --flag prefix$ENV_VAR_ARG").expanded_args(
+                name="cmd",
+                env={},
+            )
