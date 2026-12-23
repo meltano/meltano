@@ -877,11 +877,14 @@ export TARGET_POSTGRES__STATE_NAMESPACE=meltano_analytics
 - Options: `off`, `write-only`, `read-write`
 - Default: `off`
 
-A loader's `state_store` [extra](/guide/configuration#plugin-extras) sets whether a loader that declares the [`state` capability](/reference/plugin-definition-syntax#state-capability) keeps the state of its own pipelines:
+A loader's `state_store` [extra](/guide/configuration#plugin-extras) sets whether a loader that declares the [`state` capability](/reference/plugin-definition-syntax#state-capability) writes the state of its own pipelines, and whether runs read the state from it:
 
-- `off`: the loader keeps no state.
+- `off`: the loader keeps no state, and the configured state backend keeps the state as usual.
 - `write-only`: the loader writes the state of its pipelines, but runs read the state from the configured state backend.
 - `read-write`: the loader writes the state of its pipelines, and runs read the state from the loader.
+
+Meltano also writes the state to the configured state backend with all three values.
+The extra has no effect on a loader that is the [configured state backend](/concepts/state_backends#loader), because that loader always keeps the state of its pipelines.
 
 Refer to [State of the loader pipelines](/concepts/state_backends#state-of-the-loader-pipelines) for how to move the state of a loader to its destination.
 

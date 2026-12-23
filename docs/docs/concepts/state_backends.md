@@ -228,11 +228,14 @@ Meltano passes the [`state_namespace` extra](/concepts/plugins#state-namespace-e
 
 A `meltano state` command runs the loader outside a pipeline, so Meltano does not set the [pipeline environment variables](/guide/integration#pipeline-environment-variables), such as `MELTANO_EXTRACTOR_NAMESPACE`.
 If the loader configuration uses them, set them for the command, for example `MELTANO_EXTRACTOR_NAMESPACE=tap_github meltano state list`.
+`meltano state` also ignores the [default environment](/concepts/environments#default-environments), so a command without a `meltano run` state ID, such as `meltano state list`, uses the loader configuration without an environment.
+If the loader configuration changes with the environment, pass the environment of the runs, for example `meltano --environment=dev state list`.
 
 #### State of the loader pipelines
 
 In `meltano run`, `meltano el` and `meltano elt`, a loader that declares the `state` capability can also keep the state of its own pipelines, next to the configured state backend.
-The [`state_store` extra](/concepts/plugins#state-store-extra) of the loader turns this on:
+The configured state backend is the one that the [`state_backend.uri`](/reference/settings#state_backenduri) setting names, by default the system database.
+The [`state_store` extra](/concepts/plugins#state-store-extra) of the loader sets whether the loader writes the state, and whether runs read the state from it:
 
 | `state_store` | The loader writes the state | Runs read the state from |
 | --- | --- | --- |
@@ -285,7 +288,10 @@ meltano config set meltano state_backend.uri loader://target-snowflake
 ```
 
 The loader stores the Singer state of each state ID, so `meltano state get` and `meltano state set` work as with any other backend.
-The loader also writes the state of its own pipelines during the load, so it does not need the `state_store` extra.
+The loader also writes the state of its own pipelines during the load, so its `state_store` extra has no effect.
+
+`meltano state copy`, `meltano state move` and `meltano state merge --from-state-id` use the loader configuration of one environment for both state IDs.
+If each environment has its own destination, copy a state between environments with [`meltano state get` and `meltano state set`](#migrating-state).
 
 This backend does not lock state.
 Meltano already refuses to start a pipeline while another run of the same pipeline is in progress.

@@ -72,7 +72,6 @@ class StubProcess:
         returncode: int = 0,
         error: str = "",
         on_message: Callable[[dict], None] | None = None,
-        on_close: Callable[[], None] | None = None,
     ) -> None:
         self.returncode = returncode
         self.stdout = StubReader()
@@ -84,7 +83,6 @@ class StubProcess:
         # Meltano writes the Singer messages of the tap through `writeline`.
         self.stdin = self
         self.on_message = on_message
-        self.on_close = on_close
         self.done = asyncio.Event()
         if on_message is None:
             self.close()
@@ -97,8 +95,6 @@ class StubProcess:
         self.on_message(json.loads(line))
 
     def close(self) -> None:
-        if self.on_close:
-            self.on_close()
         self.stdout.feed_eof()
         self.done.set()
 
@@ -191,19 +187,13 @@ class StubPlugins:
                     store.pop(state_id, None)
             return StubProcess()
 
-        last_state: dict = {}
-
         def on_message(message: dict) -> None:
-            nonlocal last_state
             if message["type"] == "STATE":
+                if options.state_id and message["value"]:
+                    store[options.state_id] = message["value"]
                 process.emit(json.dumps(message["value"]))
-                last_state = message["value"] or last_state
 
-        def on_close() -> None:
-            if options.state_id and last_state:
-                store[options.state_id] = last_state
-
-        process = StubProcess(on_message=on_message, on_close=on_close)
+        process = StubProcess(on_message=on_message)
         return process
 
 
