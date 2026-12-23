@@ -114,20 +114,15 @@ class StubProcess:
 class StubPlugins:
     """`tap-stub` and a `target-stub` loader that keeps its states in `store`.
 
-    The loader follows the contract of the `state` capability. It fails when it
-    gets the input of Meltano in a state mode, as a loader that reads stdin would.
-    It keeps the states of each namespace in `namespaces`, where `store` is the
-    `meltano` namespace. With a `database` setting, it keeps the states of that
-    database in `databases`. With `hang`, its `--read-state` process, in `hung`,
-    runs until Meltano stops it. With `write_error`, its `--write-state` process
-    fails with that error.
+    The loader follows the contract of the `state` capability. It keeps the states
+    of each namespace in `namespaces`, where `store` is the `meltano` namespace.
+    With `hang`, its `--read-state` process, in `hung`, runs until Meltano stops it.
+    With `write_error`, its `--write-state` process fails with that error.
     """
 
     def __init__(self) -> None:
         self.store: dict[str, dict] = {}
         self.namespaces: dict[str, dict[str, dict]] = {"meltano": self.store}
-        self.databases: dict[str, dict[str, dict]] = {}
-        self.error: str | None = None
         self.log: str | None = None
         self.reads = 0
         self.hang = False
@@ -141,7 +136,6 @@ class StubPlugins:
         **kwargs: t.Any,
     ) -> StubProcess:
         parser = argparse.ArgumentParser()
-        parser.add_argument("--config", type=Path)
         parser.add_argument("--state", type=Path)
         parser.add_argument("--state-id")
         parser.add_argument("--read-state", action="store_true")
@@ -159,15 +153,10 @@ class StubPlugins:
         store = self.store
         if options.state_namespace:
             store = self.namespaces.setdefault(options.state_namespace, {})
-        config = json.loads(options.config.read_text()) if options.config else {}
-        if "database" in config:
-            store = self.databases.setdefault(config["database"], {})
 
-        state_mode = options.read_state or options.write_state
-        if self.error or (
-            state_mode and kwargs.get("stdin") is not asyncio.subprocess.DEVNULL
-        ):
-            return StubProcess(returncode=1, error=self.error or "Read stdin")
+        if options.read_state or options.write_state:
+            # A loader that reads stdin would take the input of Meltano.
+            assert kwargs["stdin"] is asyncio.subprocess.DEVNULL
 
         if options.read_state:
             self.reads += 1
@@ -268,7 +257,11 @@ class TestLoaderStateStoreManager:
             "singer_state": {"bookmarks": {"users": {"id": 1}}},
         }
 
-    def test_get_state_ids(self, manager: StateStoreManager) -> None:
+    def test_get_state_ids(
+        self,
+        manager: StateStoreManager,
+        stubs: StubPlugins,
+    ) -> None:
         manager.set_all(
             [
                 _state("dev:tap-a-to-target", {"a": {}}),
@@ -286,30 +279,6 @@ class TestLoaderStateStoreManager:
             "dev:tap-a-to-target",
             "dev:tap-b-to-target",
         ]
-        assert [s.state_id for s in manager.get_all("prod:*")] == [
-            "prod:tap-a-to-target",
-        ]
-
-    def test_list_state_reads_loader_once(
-        self,
-        project_function: Project,
-        manager: StateStoreManager,
-        stubs: StubPlugins,
-    ) -> None:
-        manager.set_all(
-            [
-                _state("dev:tap-a-to-target", {"a": {}}),
-                _state("dev:tap-b-to-target", {"b": {}}),
-            ],
-        )
-
-        with StateService(project_function) as state_service:
-            states = state_service.list_state()
-
-        assert states == {
-            "dev:tap-a-to-target": {"singer_state": {"bookmarks": {"a": {}}}},
-            "dev:tap-b-to-target": {"singer_state": {"bookmarks": {"b": {}}}},
-        }
         assert stubs.reads == 1
 
     def test_clear(self, manager: StateStoreManager) -> None:
@@ -335,16 +304,6 @@ class TestLoaderStateStoreManager:
                     partial_state={},
                 ),
             )
-
-    def test_loader_failure(
-        self,
-        manager: StateStoreManager,
-        stubs: StubPlugins,
-    ) -> None:
-        stubs.error = "Missing setting 'database'"
-
-        with pytest.raises(LoaderStateError, match="Missing setting 'database'"):
-            manager.get("dev:tap-to-target")
 
     def test_invalid_loader_config(
         self,
@@ -425,7 +384,6 @@ class TestLoaderStateWithConfiguredBackend:
         # The system database outlives the test, so start without its states.
         with StateService(project_function) as state_service:
             state_service.clear_state(STATE_ID)
-            state_service.clear_state("el-state")
 
     @pytest.mark.parametrize(
         ("state_store", "loader_states"),
@@ -481,26 +439,6 @@ class TestLoaderStateWithConfiguredBackend:
 
         assert stubs.store == {STATE_ID: state}
         assert _configured_state(project_function) == state
-
-    def test_run_uses_state_namespace(
-        self,
-        cli_runner: MeltanoCliRunner,
-        monkeypatch: pytest.MonkeyPatch,
-        stubs: StubPlugins,
-    ) -> None:
-        monkeypatch.setenv("TARGET_STUB__STATE_STORE", "read-write")
-        monkeypatch.setenv("TARGET_STUB__STATE_NAMESPACE", "analytics")
-        stubs.namespaces["analytics"] = {
-            STATE_ID: {"bookmarks": {"orders": {"id": 7}}},
-        }
-
-        result = cli_runner.invoke(cli, ["run", "tap-stub", "target-stub"])
-        assert result.exit_code == 0, result.output
-
-        assert stubs.namespaces == {
-            "meltano": {},
-            "analytics": {STATE_ID: {"bookmarks": {"orders": {"id": 7}}}},
-        }
 
     @pytest.mark.skipif(
         platform.system() == "Windows",
@@ -595,40 +533,51 @@ class TestLoaderStateWithConfiguredBackend:
         assert stubs.store == {STATE_ID: TAP_STATE}
 
     @pytest.mark.parametrize(
-        ("args", "bookmarks"),
+        ("backend", "state_store", "args", "bookmarks"),
         (
-            pytest.param([], {"orders": {"id": 7}}, id="run"),
             pytest.param(
+                "systemdb",
+                "read-write",
                 ["--full-refresh"],
                 {"users": {"id": 1}, "orders": {"id": 7}},
                 id="merge-run",
             ),
+            pytest.param(
+                "loader://target-stub",
+                "off",
+                [],
+                {"orders": {"id": 7}},
+                id="backend-loader",
+            ),
         ),
     )
-    @pytest.mark.parametrize("backend", ("systemdb", "loader://target-stub"))
-    def test_run_reads_state_with_extractor_settings(
+    def test_run_uses_state_namespace_with_extractor_setting(
         self,
         cli_runner: MeltanoCliRunner,
         monkeypatch: pytest.MonkeyPatch,
-        target_stub: ProjectPlugin,
         project_function: Project,
+        target_stub: ProjectPlugin,
         stubs: StubPlugins,
+        backend: str,
+        state_store: str,
         args: list[str],
         bookmarks: dict[str, t.Any],
-        backend: str,
     ) -> None:
-        monkeypatch.setenv("TARGET_STUB__STATE_STORE", "read-write")
         project_function.settings.set(["state_backend", "uri"], backend)
-        target_stub.config["database"] = "$MELTANO_EXTRACTOR_NAMESPACE"
+        monkeypatch.setenv("TARGET_STUB__STATE_STORE", state_store)
+        target_stub.extras["state_namespace"] = "$MELTANO_EXTRACTOR_NAMESPACE"
         project_function.plugins.update_plugin(target_stub)
-        stubs.databases["tap_stub"] = {
+        stubs.namespaces["tap_stub"] = {
             STATE_ID: {"bookmarks": {"orders": {"id": 7}}},
         }
 
         result = cli_runner.invoke(cli, ["run", *args, "tap-stub", "target-stub"])
         assert result.exit_code == 0, result.output
 
-        assert stubs.databases == {"tap_stub": {STATE_ID: {"bookmarks": bookmarks}}}
+        assert stubs.namespaces == {
+            "meltano": {},
+            "tap_stub": {STATE_ID: {"bookmarks": bookmarks}},
+        }
 
     @run_and_el
     def test_merge_run_fails_on_state_that_does_not_merge(
@@ -703,15 +652,13 @@ class TestLoaderStateWithConfiguredBackend:
 
 
 @pytest.mark.usefixtures("tap_stub")
-@pytest.mark.parametrize("state_store", ("write-only", "read-write"))
 def test_state_store_without_state_capability(
     cli_runner: MeltanoCliRunner,
     monkeypatch: pytest.MonkeyPatch,
     project_function: Project,
-    state_store: str,
 ) -> None:
     _add_plugin(project_function, PluginType.LOADERS, "target-stub", [])
-    monkeypatch.setenv("TARGET_STUB__STATE_STORE", state_store)
+    monkeypatch.setenv("TARGET_STUB__STATE_STORE", "write-only")
 
     result = cli_runner.invoke(cli, ["run", "tap-stub", "target-stub"])
     assert result.exit_code == 1

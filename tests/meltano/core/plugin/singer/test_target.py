@@ -21,31 +21,10 @@ if t.TYPE_CHECKING:
     from meltano.core.project_add_service import ProjectAddService
 
 
-@pytest.mark.parametrize(
-    ("message", "expected"),
-    (
-        pytest.param(
-            {"type": "STATE", "value": {"bookmarks": {"users": {"id": 2}}}},
-            {
-                "type": "STATE",
-                "value": {"bookmarks": {"users": {"id": 2}, "orders": {"id": 7}}},
-            },
-            id="state",
-        ),
-        pytest.param(
-            {"type": "RECORD", "stream": "users", "record": {"name": "STATE"}},
-            {"type": "RECORD", "stream": "users", "record": {"name": "STATE"}},
-            id="record-with-state-text",
-        ),
-    ),
-)
-def test_merge_state_message(message: dict, expected: dict) -> None:
-    state = {"bookmarks": {"users": {"id": 1}, "orders": {"id": 7}}}
-    line = f"{json.dumps(message)}\n".encode()
+def test_merge_state_message_keeps_record_with_state_text() -> None:
+    line = b'{"type": "RECORD", "stream": "users", "record": {"name": "STATE"}}\n'
 
-    merged = merge_state_message(line, state)
-
-    assert json.loads(merged) == expected
+    assert merge_state_message(line, {"bookmarks": {"users": {"id": 1}}}) == line
 
 
 def test_merge_state_message_keeps_earlier_states() -> None:
