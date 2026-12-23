@@ -315,7 +315,7 @@ class SingerTap(SingerPlugin):
         project: Project,
         session: Session,
         job_name: str,
-        loader: PluginContext | None = None,
+        loader: PluginContext | None,
     ) -> dict | None:
         """Get the state for the given job.
 

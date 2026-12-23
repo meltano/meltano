@@ -124,7 +124,7 @@ class StubPlugins:
     def __init__(self) -> None:
         self.store: dict[str, dict] = {}
         self.namespaces: dict[str, dict[str, dict]] = {"meltano": self.store}
-        self.log: str | None = None
+        self.log: list[str] = []
         self.reads = 0
         self.tap_state: dict | None = None
         self.hang = False
@@ -142,7 +142,7 @@ class StubPlugins:
         parser.add_argument("--state-id")
         parser.add_argument("--read-state", action="store_true")
         parser.add_argument("--write-state", type=Path)
-        parser.add_argument("--state-namespace")
+        parser.add_argument("--state-namespace", default="meltano")
         options, _ = parser.parse_known_args([str(arg) for arg in args])
 
         if executable == "tap-stub":
@@ -152,9 +152,7 @@ class StubPlugins:
             messages = [*TAP_OUTPUT, {"type": "STATE", "value": state}]
             return StubProcess(json.dumps(message) for message in messages)
 
-        store = self.store
-        if options.state_namespace:
-            store = self.namespaces.setdefault(options.state_namespace, {})
+        store = self.namespaces.setdefault(options.state_namespace, {})
 
         if options.read_state or options.write_state:
             # A loader that reads stdin would take the input of Meltano.
@@ -166,7 +164,7 @@ class StubPlugins:
                 # A process that takes input stays open until it is closed.
                 self.hung = StubProcess(on_message=lambda _: None)
                 return self.hung
-            return StubProcess([*([self.log] if self.log else []), json.dumps(store)])
+            return StubProcess([*self.log, json.dumps(store)])
 
         if options.write_state:
             if self.write_error:
@@ -322,7 +320,7 @@ class TestLoaderStateStoreManager:
         manager: StateStoreManager,
         stubs: StubPlugins,
     ) -> None:
-        stubs.log = "Loading data"
+        stubs.log = ["Loading data"]
 
         with pytest.raises(LoaderStateError, match="printed state that is not JSON"):
             manager.get("dev:tap-to-target")
