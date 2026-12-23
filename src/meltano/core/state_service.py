@@ -23,6 +23,7 @@ from meltano.core.job import Job, Payload, State
 from meltano.core.job_state import SINGER_STATE_KEY
 from meltano.core.project import Project
 from meltano.core.state_store import (
+    LoaderStateStoreManager,
     MeltanoState,
     state_store_manager_for_loader,
     state_store_manager_from_project_settings,
@@ -221,6 +222,25 @@ class StateService:
             Dict representing state that would be used in the next run.
         """
         logger.info("Reading state from %s", self.state_store_manager.label)
+        if state := self.state_store_manager.get(state_id=state_id):
+            return json.loads(state.json_merged())
+        return {}
+
+    async def get_state_async(self, state_id: str) -> dict:
+        """Get state for the given `state_id` inside a running event loop.
+
+        A loader backend starts the loader to read the state. This method runs the
+        loader on the event loop, so that `--timeout` and `SIGTERM` can stop it.
+
+        Args:
+            state_id: The `state_id` to get state for
+
+        Returns:
+            Dict representing state that would be used in the next run.
+        """
+        logger.info("Reading state from %s", self.state_store_manager.label)
+        if isinstance(self.state_store_manager, LoaderStateStoreManager):
+            await self.state_store_manager.read_states_async()
         if state := self.state_store_manager.get(state_id=state_id):
             return json.loads(state.json_merged())
         return {}

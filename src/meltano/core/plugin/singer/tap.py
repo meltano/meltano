@@ -296,7 +296,7 @@ class SingerTap(SingerPlugin):
             return
 
         # the `state.json` is stored in a state backend
-        if state := self.get_singer_state(
+        if state := await self.get_singer_state(
             project=elt_context.project,
             session=elt_context.session,  # ty:ignore[invalid-argument-type]
             job_name=elt_context.job.job_name,
@@ -307,7 +307,7 @@ class SingerTap(SingerPlugin):
         else:
             logger.warning("No state was found, complete import.")
 
-    def get_singer_state(
+    async def get_singer_state(
         self,
         *,
         project: Project,
@@ -332,7 +332,7 @@ class SingerTap(SingerPlugin):
             loader=loader,
         ) as state_service:
             try:
-                state = state_service.get_state(job_name)
+                state = await state_service.get_state_async(job_name)
             except Exception as err:  # pragma: no cover
                 logger.error(  # noqa: TRY400
                     str(err),

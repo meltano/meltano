@@ -79,6 +79,8 @@ class StubProcess:
         self.stdout.feed_eof()
         self.done.set()
 
+    kill = terminate = close
+
     async def wait_closed(self) -> None:
         pass
 
@@ -97,7 +99,8 @@ class StubPlugins:
     gets the input of Meltano in a state mode, as a loader that reads stdin would.
     It keeps the states of each namespace in `namespaces`, where `store` is the
     `meltano` namespace. With a `database` setting, it keeps the states of that
-    database in `databases`.
+    database in `databases`. With `hang`, its `--read-state` process, in `hung`,
+    runs until Meltano stops it.
     """
 
     def __init__(self) -> None:
@@ -107,6 +110,8 @@ class StubPlugins:
         self.error: str | None = None
         self.log: str | None = None
         self.reads = 0
+        self.hang = False
+        self.hung: StubProcess | None = None
 
     async def create_subprocess_exec(
         self,
@@ -145,6 +150,10 @@ class StubPlugins:
 
         if options.read_state:
             self.reads += 1
+            if self.hang:
+                # A process that takes input stays open until it is closed.
+                self.hung = StubProcess(on_message=lambda _: None)
+                return self.hung
             return StubProcess([*([self.log] if self.log else []), json.dumps(store)])
 
         if options.write_state:
@@ -493,6 +502,26 @@ class TestLoaderStateWithConfiguredBackend:
         assert f"Loader 'target-stub' has no state for '{STATE_ID}'" in result.output
         assert "--full-refresh --state-strategy overwrite" in result.output
         assert stubs.store == {}
+
+    @pytest.mark.parametrize("args", ([], ["--full-refresh"]))
+    def test_timeout_stops_loader_read(
+        self,
+        cli_runner: MeltanoCliRunner,
+        monkeypatch: pytest.MonkeyPatch,
+        stubs: StubPlugins,
+        args: list[str],
+    ) -> None:
+        monkeypatch.setenv("TARGET_STUB__STATE_STORE", "read-write")
+        stubs.hang = True
+
+        result = cli_runner.invoke(
+            cli, ["run", "--timeout", "1", *args, "tap-stub", "target-stub"]
+        )
+        assert result.exit_code == 1, result.output
+
+        assert "Run timed out" in result.output
+        assert stubs.hung
+        assert stubs.hung.done.is_set()
 
     def test_overwrite_without_loader_state(
         self,

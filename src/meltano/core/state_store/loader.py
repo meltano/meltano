@@ -9,7 +9,7 @@ import sys
 import tempfile
 import typing as t
 from concurrent.futures import ThreadPoolExecutor
-from contextlib import contextmanager
+from contextlib import contextmanager, suppress
 from pathlib import Path
 
 from meltano.core.error import MeltanoError
@@ -190,10 +190,15 @@ class LoaderStateStoreManager(StateStoreManager):
         """
         yield
 
-    def _read_states(self) -> dict[str, dict[str, t.Any]]:
+    async def read_states_async(self) -> None:
+        """Read the states on the running event loop, and keep them for a read."""
+        self._read_states(await self._invoke("--read-state"))
+
+    def _read_states(self, output: str | None = None) -> dict[str, dict[str, t.Any]]:
         if self._states is not None:
             return self._states
-        output = self._run("--read-state")
+        if output is None:
+            output = self._run("--read-state")
         try:
             self._states = json.loads(output)
         except json.JSONDecodeError as err:
@@ -238,7 +243,12 @@ class LoaderStateStoreManager(StateStoreManager):
                     stdout=asyncio.subprocess.PIPE,
                     stderr=asyncio.subprocess.PIPE,
                 )
-                stdout, stderr = await process.communicate()
+                try:
+                    stdout, stderr = await process.communicate()
+                except asyncio.CancelledError:
+                    with suppress(ProcessLookupError):
+                        process.kill()
+                    raise
 
         if process.returncode:
             msg = (
