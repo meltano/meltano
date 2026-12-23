@@ -135,13 +135,13 @@ class LoaderStateStoreManager(StateStoreManager):
 
     @override
     def get(self, state_id: str) -> MeltanoState | None:
-        if (state := self._read_states().get(state_id)) is not None:
+        if state := self._read_states().get(state_id):
             return MeltanoState(
                 state_id=state_id,
                 completed_state={SINGER_STATE_KEY: state},
                 partial_state={},
             )
-        if self.configured and self.configured.get(state_id) is not None:
+        if self.configured and self.configured.get(state_id):
             msg = (
                 f"Loader '{self.loader.name}' has no state for '{state_id}', but "
                 f"the configured state backend ({self.configured.label}) has"
