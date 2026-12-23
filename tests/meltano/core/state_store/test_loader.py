@@ -365,14 +365,10 @@ def _configured_state(project: Project) -> dict:
         return state_service.get_state(STATE_ID).get("singer_state", {})
 
 
-def _set_configured_state(
-    cli_runner: MeltanoCliRunner,
-    state: dict,
-    state_id: str = STATE_ID,
-) -> None:
+def _set_configured_state(cli_runner: MeltanoCliRunner, state: dict) -> None:
     result = cli_runner.invoke(
         cli,
-        ["state", "set", "--force", state_id, json.dumps({"singer_state": state})],
+        ["state", "set", "--force", STATE_ID, json.dumps({"singer_state": state})],
     )
     assert result.exit_code == 0, result.output
 
@@ -642,14 +638,11 @@ class TestLoaderStateWithConfiguredBackend:
         warns: bool,  # noqa: FBT001
     ) -> None:
         project_function.settings.set(["state_backend", "uri"], backend)
-        _set_configured_state(cli_runner, {"bookmarks": {}}, state_id="el-state")
         with project_function.meltano_update() as meltano_yml:
             env = next(e for e in meltano_yml.environments if e.name == "dev")
             env.env["TARGET_STUB__STATE_MODE"] = state_mode
 
-        result = cli_runner.invoke(
-            cli, ["state", "copy", "--force", "el-state", STATE_ID]
-        )
+        result = cli_runner.invoke(cli, ["state", "get", STATE_ID])
         assert result.exit_code == 0, result.output
         assert ("Loader 'target-stub' reads the state" in result.stderr) is warns
 

@@ -201,7 +201,7 @@ def copy_state(
     """Copy state to another job ID."""
     # Retrieve state for copying
     state_service: StateService = (
-        state_service_from_state_id(project, dst_state_id) or ctx.obj[STATE_SERVICE_KEY]
+        state_service_from_state_id(project, src_state_id) or ctx.obj[STATE_SERVICE_KEY]
     )
 
     state_service.copy_state(src_state_id, dst_state_id)
