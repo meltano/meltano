@@ -93,7 +93,7 @@ class TestCommand:
         assert expanded_args == ["some", "args", "--flag", "", ""]
 
     def test_undefined_env_var_embedded(self) -> None:
-        with pytest.raises(UndefinedEnvVarError):
+        with pytest.raises(UndefinedEnvVarError, match="'ENV_VAR_ARG'"):
             Command.parse("some args --flag prefix$ENV_VAR_ARG").expanded_args(
                 name="cmd",
                 env={},

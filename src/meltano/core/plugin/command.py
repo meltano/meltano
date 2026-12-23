@@ -96,8 +96,8 @@ class Command(Canonical):
                         if_missing=EnvVarMissingBehavior.raise_exception,
                     ),
                 )
-            except EnvironmentVariableNotSetError:  # noqa: PERF203
-                raise UndefinedEnvVarError(name, arg) from None
+            except EnvironmentVariableNotSetError as err:  # noqa: PERF203
+                raise UndefinedEnvVarError(name, err.env_var) from None
 
         return expanded
 
