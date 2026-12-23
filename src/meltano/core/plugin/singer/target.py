@@ -2,7 +2,6 @@
 
 from __future__ import annotations
 
-import functools
 import json
 import sys
 import typing as t
@@ -130,28 +129,38 @@ class BookmarkWriter:
             logger.debug(f"Incremental state: {new_state}")  # noqa: G004
 
 
-def merge_state_message(line: bytes, state: dict) -> bytes:
-    """Merge the value of a Singer `STATE` message onto a state.
+class StateMessageMerger:
+    """Merges each `STATE` message onto the state that a run starts from."""
 
-    Args:
-        line: A Singer message.
-        state: The state to merge the value onto. It keeps the merged value, so
-            that a later partial state keeps the bookmarks of an earlier one.
+    def __init__(self, state: dict) -> None:
+        """Initialize the `StateMessageMerger`.
 
-    Returns:
-        The message, with the merged state if it is a `STATE` message.
-    """
-    # A record can contain the same text, so parse only these lines and check
-    # the type.
-    if b'"STATE"' not in line:
-        return line
+        Args:
+            state: The state to merge onto. It keeps each merged value, so that a
+                later partial state keeps the bookmarks of an earlier one.
+        """
+        self.state = state
 
-    message = json.loads(line)
-    if message["type"] != "STATE":
-        return line
+    def __call__(self, line: bytes) -> bytes:
+        """Merge the value of a Singer message onto the state.
 
-    message["value"] = merge(message["value"], state)
-    return f"{json.dumps(message)}\n".encode()
+        Args:
+            line: A Singer message.
+
+        Returns:
+            The message, with the merged state if it is a `STATE` message.
+        """
+        # A record can contain the same text, so parse only these lines and check
+        # the type.
+        if b'"STATE"' not in line:
+            return line
+
+        message = json.loads(line)
+        if message["type"] != "STATE":
+            return line
+
+        message["value"] = merge(message["value"], self.state)
+        return f"{json.dumps(message)}\n".encode()
 
 
 class SingerTarget(SingerPlugin):
@@ -299,10 +308,7 @@ class SingerTarget(SingerPlugin):
             ) as state_service:
                 stored = await state_service.get_state_async(state_id)
             state = stored.get(SINGER_STATE_KEY, {})
-        plugin_invoker.stdin_transform = functools.partial(
-            merge_state_message,
-            state=state,
-        )
+        plugin_invoker.stdin_transform = StateMessageMerger(state)
 
     def setup_bookmark_writer(self, plugin_invoker: PluginInvoker) -> None:
         """Configure the bookmark writer.

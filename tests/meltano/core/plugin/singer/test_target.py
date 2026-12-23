@@ -9,7 +9,7 @@ import pytest
 from meltano.core.job import Job, Payload
 from meltano.core.plugin import PluginType
 from meltano.core.plugin.singer import target as target_module
-from meltano.core.plugin.singer.target import BookmarkWriter, merge_state_message
+from meltano.core.plugin.singer.target import BookmarkWriter, StateMessageMerger
 from meltano.core.project_plugins_service import PluginAlreadyAddedException
 from meltano.core.state_service import StatePersistenceError, StateService
 
@@ -21,19 +21,22 @@ if t.TYPE_CHECKING:
     from meltano.core.project_add_service import ProjectAddService
 
 
-def test_merge_state_message_keeps_record_with_state_text() -> None:
+def test_state_message_merger_keeps_record_with_state_text() -> None:
     line = b'{"type": "RECORD", "stream": "users", "record": {"name": "STATE"}}\n'
 
-    assert merge_state_message(line, {"bookmarks": {"users": {"id": 1}}}) == line
+    merger = StateMessageMerger({"bookmarks": {"users": {"id": 1}}})
+    assert merger(line) == line
 
 
-def test_merge_state_message_keeps_earlier_states() -> None:
-    state = {"bookmarks": {"users": {"id": 3}, "orders": {"id": 2}}}
+def test_state_message_merger_keeps_earlier_states() -> None:
+    merger = StateMessageMerger(
+        {"bookmarks": {"users": {"id": 3}, "orders": {"id": 2}}}
+    )
     first = {"type": "STATE", "value": {"bookmarks": {"users": {"id": 5}}}}
     second = {"type": "STATE", "value": {"bookmarks": {"orders": {"id": 4}}}}
 
-    merge_state_message(f"{json.dumps(first)}\n".encode(), state)
-    merged = merge_state_message(f"{json.dumps(second)}\n".encode(), state)
+    merger(f"{json.dumps(first)}\n".encode())
+    merged = merger(f"{json.dumps(second)}\n".encode())
 
     assert json.loads(merged)["value"] == {
         "bookmarks": {"users": {"id": 5}, "orders": {"id": 4}},
