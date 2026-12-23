@@ -729,6 +729,8 @@ class ELBExecutionManager:
             self._consumer_code,
             self._intermediate_codes,
         )
+        # Raise an error of the output handler, such as a failed state write.
+        self.elb.tail.proxy_stdout().result()
 
     async def _complete_upstream(self) -> None:
         """Wait for the upstream blocks to complete."""
@@ -843,6 +845,9 @@ class ELBExecutionManager:
             )
 
         await asyncio.wait([current_head.proxy_stdout(), current_head.proxy_stderr()])
+        # `asyncio.wait` does not raise the error of an output handler. Raise it before
+        # the next block gets the end of its input and commits an incomplete load.
+        current_head.proxy_stdout().result()
         # Close next inline stdin so downstream can cascade and complete naturally
         await next_head.close_stdin()
 

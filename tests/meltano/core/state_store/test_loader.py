@@ -38,6 +38,29 @@ TAP_OUTPUT = [
 TAP_STATE = {"bookmarks": {"users": {"id": 1}}}
 STATE_ID = "dev:tap-stub-to-target-stub"
 
+run_and_el = pytest.mark.parametrize(
+    "command",
+    (
+        pytest.param(["run"], id="run"),
+        pytest.param(
+            ["el", "--state-id", STATE_ID],
+            marks=pytest.mark.skipif(
+                platform.system() == "Windows",
+                reason="ELT is not supported on Windows",
+            ),
+            id="el",
+        ),
+    ),
+)
+
+
+class StubReader(asyncio.StreamReader):
+    """An output pipe that still holds the output after its process ended."""
+
+    async def readline(self) -> bytes:
+        await asyncio.sleep(0.01)
+        return await super().readline()
+
 
 class StubProcess:
     """A plugin process that runs in the test, with the API that Meltano uses."""
@@ -52,7 +75,7 @@ class StubProcess:
         on_close: Callable[[], None] | None = None,
     ) -> None:
         self.returncode = returncode
-        self.stdout = asyncio.StreamReader()
+        self.stdout = StubReader()
         self.stderr = asyncio.StreamReader()
         self.stderr.feed_data(error.encode())
         self.stderr.feed_eof()
@@ -100,7 +123,8 @@ class StubPlugins:
     It keeps the states of each namespace in `namespaces`, where `store` is the
     `meltano` namespace. With a `database` setting, it keeps the states of that
     database in `databases`. With `hang`, its `--read-state` process, in `hung`,
-    runs until Meltano stops it.
+    runs until Meltano stops it. With `write_error`, its `--write-state` process
+    fails with that error.
     """
 
     def __init__(self) -> None:
@@ -112,6 +136,7 @@ class StubPlugins:
         self.reads = 0
         self.hang = False
         self.hung: StubProcess | None = None
+        self.write_error: str | None = None
 
     async def create_subprocess_exec(
         self,
@@ -157,6 +182,8 @@ class StubPlugins:
             return StubProcess([*([self.log] if self.log else []), json.dumps(store)])
 
         if options.write_state:
+            if self.write_error:
+                return StubProcess(returncode=1, error=self.write_error)
             for state_id, state in json.loads(options.write_state.read_text()).items():
                 if state:
                     store[state_id] = state
@@ -356,6 +383,22 @@ class TestLoaderStateInRun:
         assert state.completed_state == {
             "singer_state": {"bookmarks": {"users": {"id": 1}}},
         }
+
+    @run_and_el
+    @pytest.mark.usefixtures("manager")
+    def test_run_fails_on_state_write_error(
+        self,
+        cli_runner: MeltanoCliRunner,
+        project_function: Project,
+        stubs: StubPlugins,
+        command: list[str],
+    ) -> None:
+        _add_plugin(project_function, PluginType.LOADERS, "target-other", [])
+        stubs.write_error = "read-only"
+
+        result = cli_runner.invoke(cli, [*command, "tap-stub", "target-other"])
+        assert result.exit_code == 1
+        assert "read-only" in result.output
 
 
 def _configured_state(project: Project) -> dict:
@@ -582,6 +625,28 @@ class TestLoaderStateWithConfiguredBackend:
         assert result.exit_code == 0, result.output
 
         assert stubs.databases == {"tap_stub": {STATE_ID: {"bookmarks": bookmarks}}}
+
+    @run_and_el
+    def test_merge_run_fails_on_state_that_does_not_merge(
+        self,
+        cli_runner: MeltanoCliRunner,
+        monkeypatch: pytest.MonkeyPatch,
+        project_function: Project,
+        stubs: StubPlugins,
+        command: list[str],
+    ) -> None:
+        monkeypatch.setenv("TARGET_STUB__STATE_STORE", "write-only")
+        _set_configured_state(cli_runner, {"bookmarks": {"users": "2024-01-01"}})
+
+        result = cli_runner.invoke(
+            cli, [*command, "--full-refresh", "tap-stub", "target-stub"]
+        )
+        assert result.exit_code == 1
+
+        assert stubs.store == {}
+        assert _configured_state(project_function) == {
+            "bookmarks": {"users": "2024-01-01"},
+        }
 
     def test_merge_run_keeps_bookmarks_of_configured_backend(
         self,

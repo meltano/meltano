@@ -189,6 +189,10 @@ class SingerRunner(Runner):  # noqa: D101
 
             # Wait for all buffered tap output to be processed
             await asyncio.wait([tap_stdout_future, tap_stderr_future])
+            # `asyncio.wait` does not raise the error of an output handler. Raise it
+            # before the target gets the end of its input and commits an incomplete
+            # load.
+            tap_stdout_future.result()
 
             # Close target stdin so process can complete naturally
             p_target.stdin.close()
@@ -209,6 +213,8 @@ class SingerRunner(Runner):  # noqa: D101
             raise RunnerError("Extractor failed", {PluginType.EXTRACTORS: tap_code})  # noqa: EM101, TRY003
         if target_code:
             raise RunnerError("Loader failed", {PluginType.LOADERS: target_code})  # noqa: EM101, TRY003
+        # Raise an error of the output handler, such as a failed state write.
+        target_stdout_future.result()
 
     def dry_run(self, tap: PluginInvoker, target: PluginInvoker) -> None:  # noqa: D102
         logger.info("Dry run:")
