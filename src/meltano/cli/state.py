@@ -11,6 +11,7 @@ __lazy_modules__ = {
     "meltano.core.job",
     "meltano.core.project",
     "meltano.core.state_service",
+    "meltano.core.state_store.loader",
     "operator",
     "re",
 }
