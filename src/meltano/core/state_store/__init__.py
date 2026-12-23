@@ -17,7 +17,7 @@ from meltano.core.state_store.base import MeltanoState, StateStoreManager
 from meltano.core.state_store.db import DBStateStoreManager
 from meltano.core.state_store.loader import (
     LOADER,
-    STATE_STORE_READ_WRITE,
+    STATE_MODE_READ_WRITE,
     LoaderStateStoreManager,
     is_state_backend,
 )
@@ -157,7 +157,7 @@ def state_store_manager_for_loader(
     """Return the StateStoreManager that a pipeline into a loader reads state from.
 
     A pipeline reads its state from its loader when the loader is the configured
-    backend, or when the `state_store` extra of the loader is `read-write`. The
+    backend, or when the `state_mode` extra of the loader is `read-write`. The
     configured backend then still keeps a copy of the state.
 
     Args:
@@ -172,10 +172,7 @@ def state_store_manager_for_loader(
         loader.session,
     )
     is_configured = is_state_backend(settings_service.project, loader.name)
-    if (
-        not is_configured
-        and loader.get_config("_state_store") != STATE_STORE_READ_WRITE
-    ):
+    if not is_configured and loader.get_config("_state_mode") != STATE_MODE_READ_WRITE:
         return configured
 
     return LoaderStateStoreManager(

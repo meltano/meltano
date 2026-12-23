@@ -35,7 +35,7 @@ from meltano.core.block.block_parser import BlockParser
 from meltano.core.db import project_engine
 from meltano.core.job import Payload
 from meltano.core.state_service import InvalidJobStateError, StateService
-from meltano.core.state_store.loader import STATE_STORE_READ_WRITE, is_state_backend
+from meltano.core.state_store.loader import STATE_MODE_READ_WRITE, is_state_backend
 
 if sys.version_info >= (3, 12):
     from typing import override  # noqa: ICN003
@@ -121,7 +121,7 @@ def state_service_from_state_id(project: Project, state_id: str) -> StateService
             block = t.cast("ExtractLoadBlocks", next(parser.find_blocks()))
             state_service = block.state_service
             loader = t.cast("PluginContext", block.context.loader)
-            reads_state = loader.get_config("_state_store") == STATE_STORE_READ_WRITE
+            reads_state = loader.get_config("_state_mode") == STATE_MODE_READ_WRITE
             if reads_state and not is_state_backend(project, loader.name):
                 logger.warning(
                     "Loader '%s' reads the state of its own pipelines from its "

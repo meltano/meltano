@@ -310,7 +310,7 @@ class TestLoaderStateStoreManager:
         manager: StateStoreManager,
         monkeypatch: pytest.MonkeyPatch,
     ) -> None:
-        monkeypatch.setenv("TARGET_STUB__STATE_STORE", "read_write")
+        monkeypatch.setenv("TARGET_STUB__STATE_MODE", "read_write")
 
         with pytest.raises(ValueError, match="'read_write' is not a valid choice"):
             manager.get("dev:tap-to-target")
@@ -386,7 +386,7 @@ class TestLoaderStateWithConfiguredBackend:
             state_service.clear_state(STATE_ID)
 
     @pytest.mark.parametrize(
-        ("state_store", "loader_states"),
+        ("state_mode", "loader_states"),
         (
             pytest.param("off", {}, id="off"),
             pytest.param("write-only", {STATE_ID: TAP_STATE}, id="write-only"),
@@ -399,10 +399,10 @@ class TestLoaderStateWithConfiguredBackend:
         monkeypatch: pytest.MonkeyPatch,
         project_function: Project,
         stubs: StubPlugins,
-        state_store: str,
+        state_mode: str,
         loader_states: dict[str, dict],
     ) -> None:
-        monkeypatch.setenv("TARGET_STUB__STATE_STORE", state_store)
+        monkeypatch.setenv("TARGET_STUB__STATE_MODE", state_mode)
 
         result = cli_runner.invoke(cli, ["run", "tap-stub", "target-stub"])
         assert result.exit_code == 0, result.output
@@ -411,7 +411,7 @@ class TestLoaderStateWithConfiguredBackend:
         assert _configured_state(project_function) == TAP_STATE
 
     @pytest.mark.parametrize(
-        ("state_store", "state"),
+        ("state_mode", "state"),
         (
             pytest.param(
                 "write-only", {"bookmarks": {"orders": {"id": 3}}}, id="write-only"
@@ -427,10 +427,10 @@ class TestLoaderStateWithConfiguredBackend:
         monkeypatch: pytest.MonkeyPatch,
         project_function: Project,
         stubs: StubPlugins,
-        state_store: str,
+        state_mode: str,
         state: dict,
     ) -> None:
-        monkeypatch.setenv("TARGET_STUB__STATE_STORE", state_store)
+        monkeypatch.setenv("TARGET_STUB__STATE_MODE", state_mode)
         stubs.store[STATE_ID] = {"bookmarks": {"orders": {"id": 7}}}
         _set_configured_state(cli_runner, {"bookmarks": {"orders": {"id": 3}}})
 
@@ -450,7 +450,7 @@ class TestLoaderStateWithConfiguredBackend:
         monkeypatch: pytest.MonkeyPatch,
         stubs: StubPlugins,
     ) -> None:
-        monkeypatch.setenv("TARGET_STUB__STATE_STORE", "read-write")
+        monkeypatch.setenv("TARGET_STUB__STATE_MODE", "read-write")
         stubs.store["el-state"] = {"bookmarks": {"orders": {"id": 7}}}
 
         result = cli_runner.invoke(
@@ -478,7 +478,7 @@ class TestLoaderStateWithConfiguredBackend:
         stubs: StubPlugins,
         args: list[str],
     ) -> None:
-        monkeypatch.setenv("TARGET_STUB__STATE_STORE", "read-write")
+        monkeypatch.setenv("TARGET_STUB__STATE_MODE", "read-write")
         _set_configured_state(cli_runner, {"bookmarks": {"orders": {"id": 7}}})
 
         result = cli_runner.invoke(cli, ["run", *args, "tap-stub", "target-stub"])
@@ -496,7 +496,7 @@ class TestLoaderStateWithConfiguredBackend:
         stubs: StubPlugins,
         args: list[str],
     ) -> None:
-        monkeypatch.setenv("TARGET_STUB__STATE_STORE", "read-write")
+        monkeypatch.setenv("TARGET_STUB__STATE_MODE", "read-write")
         stubs.hang = True
 
         result = cli_runner.invoke(
@@ -514,7 +514,7 @@ class TestLoaderStateWithConfiguredBackend:
         monkeypatch: pytest.MonkeyPatch,
         stubs: StubPlugins,
     ) -> None:
-        monkeypatch.setenv("TARGET_STUB__STATE_STORE", "read-write")
+        monkeypatch.setenv("TARGET_STUB__STATE_MODE", "read-write")
         _set_configured_state(cli_runner, {"bookmarks": {"orders": {"id": 7}}})
 
         result = cli_runner.invoke(
@@ -533,7 +533,7 @@ class TestLoaderStateWithConfiguredBackend:
         assert stubs.store == {STATE_ID: TAP_STATE}
 
     @pytest.mark.parametrize(
-        ("backend", "state_store", "args", "bookmarks"),
+        ("backend", "state_mode", "args", "bookmarks"),
         (
             pytest.param(
                 "systemdb",
@@ -559,12 +559,12 @@ class TestLoaderStateWithConfiguredBackend:
         target_stub: ProjectPlugin,
         stubs: StubPlugins,
         backend: str,
-        state_store: str,
+        state_mode: str,
         args: list[str],
         bookmarks: dict[str, t.Any],
     ) -> None:
         project_function.settings.set(["state_backend", "uri"], backend)
-        monkeypatch.setenv("TARGET_STUB__STATE_STORE", state_store)
+        monkeypatch.setenv("TARGET_STUB__STATE_MODE", state_mode)
         target_stub.extras["state_namespace"] = "$MELTANO_EXTRACTOR_NAMESPACE"
         project_function.plugins.update_plugin(target_stub)
         stubs.namespaces["tap_stub"] = {
@@ -588,7 +588,7 @@ class TestLoaderStateWithConfiguredBackend:
         stubs: StubPlugins,
         command: list[str],
     ) -> None:
-        monkeypatch.setenv("TARGET_STUB__STATE_STORE", "write-only")
+        monkeypatch.setenv("TARGET_STUB__STATE_MODE", "write-only")
         _set_configured_state(cli_runner, {"bookmarks": {"users": "2024-01-01"}})
 
         result = cli_runner.invoke(
@@ -607,7 +607,7 @@ class TestLoaderStateWithConfiguredBackend:
         monkeypatch: pytest.MonkeyPatch,
         stubs: StubPlugins,
     ) -> None:
-        monkeypatch.setenv("TARGET_STUB__STATE_STORE", "write-only")
+        monkeypatch.setenv("TARGET_STUB__STATE_MODE", "write-only")
         _set_configured_state(cli_runner, {"bookmarks": {"orders": {"id": 7}}})
 
         result = cli_runner.invoke(
@@ -621,7 +621,7 @@ class TestLoaderStateWithConfiguredBackend:
         }
 
     @pytest.mark.parametrize(
-        ("backend", "state_store", "warns"),
+        ("backend", "state_mode", "warns"),
         (
             pytest.param("systemdb", "read-write", True, id="read-write"),
             pytest.param("systemdb", "write-only", False, id="write-only"),
@@ -635,14 +635,14 @@ class TestLoaderStateWithConfiguredBackend:
         cli_runner: MeltanoCliRunner,
         project_function: Project,
         backend: str,
-        state_store: str,
+        state_mode: str,
         warns: bool,  # noqa: FBT001
     ) -> None:
         project_function.settings.set(["state_backend", "uri"], backend)
         _set_configured_state(cli_runner, {"bookmarks": {}}, state_id="el-state")
         with project_function.meltano_update() as meltano_yml:
             env = next(e for e in meltano_yml.environments if e.name == "dev")
-            env.env["TARGET_STUB__STATE_STORE"] = state_store
+            env.env["TARGET_STUB__STATE_MODE"] = state_mode
 
         result = cli_runner.invoke(
             cli, ["state", "copy", "--force", "el-state", STATE_ID]
@@ -652,13 +652,13 @@ class TestLoaderStateWithConfiguredBackend:
 
 
 @pytest.mark.usefixtures("tap_stub")
-def test_state_store_without_state_capability(
+def test_state_mode_without_state_capability(
     cli_runner: MeltanoCliRunner,
     monkeypatch: pytest.MonkeyPatch,
     project_function: Project,
 ) -> None:
     _add_plugin(project_function, PluginType.LOADERS, "target-stub", [])
-    monkeypatch.setenv("TARGET_STUB__STATE_STORE", "write-only")
+    monkeypatch.setenv("TARGET_STUB__STATE_MODE", "write-only")
 
     result = cli_runner.invoke(cli, ["run", "tap-stub", "target-stub"])
     assert result.exit_code == 1

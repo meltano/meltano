@@ -165,13 +165,13 @@ Meltano passes `--state-namespace` with each of the other options, and uses them
 
 | | `--state-id` | `--read-state` | `--write-state` |
 | --- | --- | --- | --- |
-| [`state_store: write-only`](/concepts/plugins#state-store-extra) | Yes | No | No |
-| [`state_store: read-write`](/concepts/plugins#state-store-extra) | Yes | Yes | No |
+| [`state_mode: write-only`](/concepts/plugins#state-mode-extra) | Yes | No | No |
+| [`state_mode: read-write`](/concepts/plugins#state-mode-extra) | Yes | Yes | No |
 | [`state_backend.uri: loader://<name>`](/concepts/state_backends#loader) | Yes | Yes | Yes |
 
 `--read-state` and `--write-state` cannot be combined. In these modes, the loader reads nothing from stdin, prints nothing else on stdout, and exits with a non-zero code on an error. The loader stores the plain Singer state that the extractor emits. Meltano does not lock state, so the loader needs no lock.
 
-In `meltano run`, `meltano el` and `meltano elt`, a loader with this capability can keep the state of its own pipelines, with the [`state_store` extra](/concepts/plugins#state-store-extra). It can also be the [state backend](/concepts/state_backends#loader) of the project.
+In `meltano run`, `meltano el` and `meltano elt`, a loader with this capability can keep the state of its own pipelines, with the [`state_mode` extra](/concepts/plugins#state-mode-extra). It can also be the [state backend](/concepts/state_backends#loader) of the project.
 
 ### `about` capability
 

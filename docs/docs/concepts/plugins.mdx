@@ -769,8 +769,8 @@ To learn which loaders are [discoverable](#discoverable-plugins) and supported o
 Loaders support the following [extras](/guide/configuration#plugin-extras):
 
 - [`dialect`](#dialect-extra)
+- [`state_mode`](#state-mode-extra)
 - [`state_namespace`](#state-namespace-extra)
-- [`state_store`](#state-store-extra)
 
 #### `dialect` extra
 
@@ -822,6 +822,60 @@ export TARGET_EXAMPLE_DB__DIALECT=example-db
   </TabItem>
 </Tabs>
 
+#### <a name="state-mode-extra"></a>`state_mode` extra
+
+- Setting: `_state_mode`
+- [Environment variable](/guide/configuration#configuring-settings): `<LOADER>__STATE_MODE`, e.g. `TARGET_POSTGRES__STATE_MODE`
+- Options: `off`, `write-only`, `read-write`
+- Default: `off`
+
+A loader's `state_mode` [extra](/guide/configuration#plugin-extras) sets what a loader that declares the [`state` capability](/reference/plugin-definition-syntax#state-capability) does with the state of its own pipelines, in addition to the configured state backend:
+
+- `off`: nothing.
+- `write-only`: the loader also writes the state, but runs read it from the configured state backend.
+- `read-write`: the loader also writes the state, and runs read it from the loader.
+
+A loader that is the [configured state backend](/concepts/state_backends#loader) keeps the state of its pipelines with all three values.
+To stop that, change the [`state_backend.uri`](/reference/settings#state_backenduri) setting.
+
+Refer to [State of the loader pipelines](/concepts/state_backends#state-of-the-loader-pipelines) for how to move the state of a loader to its destination.
+
+##### How to use
+
+Manage this extra:
+
+<Tabs className="meltano-tabs" queryString="meltano-tabs">
+  <TabItem className="meltano-tab-content" value="meltano.yml" label="meltano.yml" default>
+
+```yaml
+loaders:
+- name: target-postgres
+  state_mode: read-write
+```
+
+  </TabItem>
+  <TabItem className="meltano-tab-content" value="terminal" label="terminal">
+
+```bash
+meltano config set <loader> _state_mode <value>
+
+# For example:
+meltano config set target-postgres _state_mode read-write
+```
+
+  </TabItem>
+  <TabItem className="meltano-tab-content" value="env" label="env">
+
+```bash
+export <LOADER>__STATE_MODE=<value>
+
+# For example:
+export TARGET_POSTGRES__STATE_MODE=read-write
+```
+
+  </TabItem>
+</Tabs>
+
 #### <a name="state-namespace-extra"></a>`state_namespace` extra
 
 - Setting: `_state_namespace`
@@ -865,60 +919,6 @@ export <LOADER>__STATE_NAMESPACE=<value>
 
 # For example:
 export TARGET_POSTGRES__STATE_NAMESPACE=meltano_analytics
-```
-
-  </TabItem>
-</Tabs>
-
-#### <a name="state-store-extra"></a>`state_store` extra
-
-- Setting: `_state_store`
-- [Environment variable](/guide/configuration#configuring-settings): `<LOADER>__STATE_STORE`, e.g. `TARGET_POSTGRES__STATE_STORE`
-- Options: `off`, `write-only`, `read-write`
-- Default: `off`
-
-A loader's `state_store` [extra](/guide/configuration#plugin-extras) sets whether a loader that declares the [`state` capability](/reference/plugin-definition-syntax#state-capability) writes the state of its own pipelines, and whether runs read the state from it:
-
-- `off`: the loader keeps no state, and the configured state backend keeps the state as usual.
-- `write-only`: the loader writes the state of its pipelines, but runs read the state from the configured state backend.
-- `read-write`: the loader writes the state of its pipelines, and runs read the state from the loader.
-
-Meltano also writes the state to the configured state backend with all three values.
-The extra has no effect on a loader that is the [configured state backend](/concepts/state_backends#loader), because that loader always keeps the state of its pipelines.
-
-Refer to [State of the loader pipelines](/concepts/state_backends#state-of-the-loader-pipelines) for how to move the state of a loader to its destination.
-
-##### How to use
-
-Manage this extra:
-
-<Tabs className="meltano-tabs" queryString="meltano-tabs">
-  <TabItem className="meltano-tab-content" value="meltano.yml" label="meltano.yml" default>
-
-```yaml
-loaders:
-- name: target-postgres
-  state_store: read-write
-```
-
-  </TabItem>
-  <TabItem className="meltano-tab-content" value="terminal" label="terminal">
-
-```bash
-meltano config set <loader> _state_store <value>
-
-# For example:
-meltano config set target-postgres _state_store read-write
-```
-
-  </TabItem>
-  <TabItem className="meltano-tab-content" value="env" label="env">
-
-```bash
-export <LOADER>__STATE_STORE=<value>
-
-# For example:
-export TARGET_POSTGRES__STATE_STORE=read-write
 ```
 
   </TabItem>

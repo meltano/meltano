@@ -39,10 +39,10 @@ if t.TYPE_CHECKING:
 
 LOADER = "loader"
 
-# The values of the `state_store` extra of a loader.
-STATE_STORE_OFF = "off"
-STATE_STORE_WRITE_ONLY = "write-only"
-STATE_STORE_READ_WRITE = "read-write"
+# The values of the `state_mode` extra of a loader.
+STATE_MODE_OFF = "off"
+STATE_MODE_WRITE_ONLY = "write-only"
+STATE_MODE_READ_WRITE = "read-write"
 
 
 class LoaderStateError(MeltanoError):
@@ -152,8 +152,8 @@ class LoaderStateStoreManager(StateStoreManager):
                     "If the destination was dropped or replaced, run with "
                     "`--full-refresh --state-strategy overwrite` to load from the "
                     "beginning. To continue from the state in the configured "
-                    "backend, run once with the `state_store` extra of the loader "
-                    f"set to `{STATE_STORE_WRITE_ONLY}`"
+                    "backend, run once with the `state_mode` extra of the loader "
+                    f"set to `{STATE_MODE_WRITE_ONLY}`"
                 ),
             )
         return None

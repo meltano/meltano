@@ -235,9 +235,9 @@ If the loader configuration changes with the environment, pass the environment o
 
 In `meltano run`, `meltano el` and `meltano elt`, a loader that declares the `state` capability can also keep the state of its own pipelines, next to the configured state backend.
 The configured state backend is the one that the [`state_backend.uri`](/reference/settings#state_backenduri) setting names, by default the system database.
-The [`state_store` extra](/concepts/plugins#state-store-extra) of the loader sets whether the loader writes the state, and whether runs read the state from it:
+The [`state_mode` extra](/concepts/plugins#state-mode-extra) of the loader sets what the loader does with the state in addition to that backend:
 
-| `state_store` | The loader writes the state | Runs read the state from |
+| `state_mode` | The loader also writes the state | Runs read the state from |
 | --- | --- | --- |
 | `off` (default) | No | The configured state backend |
 | `write-only` | Yes | The configured state backend |
@@ -250,7 +250,7 @@ To keep the state of the pipelines of a loader in its destination:
 1. Set the extra to `write-only`:
 
    ```bash
-   meltano config set target-postgres _state_store write-only
+   meltano config set target-postgres _state_mode write-only
    ```
 
 2. Run each pipeline of the loader once, so that the loader writes the current state.
@@ -288,7 +288,7 @@ meltano config set meltano state_backend.uri loader://target-snowflake
 ```
 
 The loader stores the Singer state of each state ID, so `meltano state get` and `meltano state set` work as with any other backend.
-The loader also writes the state of its own pipelines during the load, so its `state_store` extra has no effect.
+The loader also writes the state of its own pipelines during the load, whatever its `state_mode` extra is.
 
 `meltano state copy`, `meltano state move` and `meltano state merge --from-state-id` use the loader configuration of one environment for both state IDs.
 If each environment has its own destination, copy a state between environments with [`meltano state get` and `meltano state set`](#migrating-state).

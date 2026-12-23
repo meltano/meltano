@@ -19,9 +19,9 @@ from meltano.core.state_service import (
     StateService,
 )
 from meltano.core.state_store.loader import (
-    STATE_STORE_OFF,
-    STATE_STORE_READ_WRITE,
-    STATE_STORE_WRITE_ONLY,
+    STATE_MODE_OFF,
+    STATE_MODE_READ_WRITE,
+    STATE_MODE_WRITE_ONLY,
     LoaderStateError,
     is_state_backend,
 )
@@ -163,13 +163,13 @@ class SingerTarget(SingerPlugin):
         *SingerPlugin.EXTRA_SETTINGS,
         SettingDefinition(name="_dialect", value="$MELTANO_LOADER_NAMESPACE"),
         SettingDefinition(
-            name="_state_store",
+            name="_state_mode",
             kind=SettingKind.OPTIONS,
-            value=STATE_STORE_OFF,
+            value=STATE_MODE_OFF,
             options=[
-                {"label": "Off", "value": STATE_STORE_OFF},
-                {"label": "Write-only", "value": STATE_STORE_WRITE_ONLY},
-                {"label": "Read-write", "value": STATE_STORE_READ_WRITE},
+                {"label": "Off", "value": STATE_MODE_OFF},
+                {"label": "Write-only", "value": STATE_MODE_WRITE_ONLY},
+                {"label": "Read-write", "value": STATE_MODE_READ_WRITE},
             ],
         ),
         SettingDefinition(name="_state_namespace", value="meltano"),
@@ -198,7 +198,7 @@ class SingerTarget(SingerPlugin):
     def stored_state_id(self, plugin_invoker: PluginInvoker) -> str | None:
         """Get the ID of the state that the target stores itself.
 
-        The target stores the state of its pipeline when its `state_store` extra is
+        The target stores the state of its pipeline when its `state_mode` extra is
         `write-only` or `read-write`, or when it is the configured state backend.
 
         Args:
@@ -218,7 +218,7 @@ class SingerTarget(SingerPlugin):
         if is_state_backend(plugin_invoker.project, plugin_invoker.plugin.name):
             return elt_context.job.job_name
 
-        if plugin_invoker.plugin_config_extras["_state_store"] == STATE_STORE_OFF:
+        if plugin_invoker.plugin_config_extras["_state_mode"] == STATE_MODE_OFF:
             return None
 
         if "state" not in plugin_invoker.capabilities:
@@ -226,7 +226,7 @@ class SingerTarget(SingerPlugin):
             raise LoaderStateError(
                 msg,
                 instruction=(
-                    "Set the `state_store` extra only on a loader that declares "
+                    "Set the `state_mode` extra only on a loader that declares "
                     "the `state` capability"
                 ),
             )
