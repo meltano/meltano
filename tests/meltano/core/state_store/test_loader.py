@@ -499,7 +499,7 @@ class TestLoaderStateWithConfiguredBackend:
         stubs.hang = True
 
         result = cli_runner.invoke(
-            cli, ["run", "--timeout", "1", *args, "tap-stub", "target-stub"]
+            cli, ["run", "--timeout", "5", *args, "tap-stub", "target-stub"]
         )
         assert result.exit_code == 1, result.output
 
