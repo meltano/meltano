@@ -97,7 +97,7 @@ class Command(Canonical):
                     ),
                 )
             except EnvironmentVariableNotSetError as err:  # noqa: PERF203
-                raise UndefinedEnvVarError(name, err.env_var) from None
+                raise UndefinedEnvVarError(name, f"${err.env_var}") from None
 
         return expanded
 
