@@ -356,6 +356,16 @@ class TestLoaderStateStoreManager:
         with pytest.raises(LoaderStateError, match="Missing setting 'database'"):
             manager.get("dev:tap-to-target")
 
+    def test_invalid_loader_config(
+        self,
+        manager: StateStoreManager,
+        monkeypatch: pytest.MonkeyPatch,
+    ) -> None:
+        monkeypatch.setenv("TARGET_STUB__STATE_STORE", "read_write")
+
+        with pytest.raises(ValueError, match="'read_write' is not a valid choice"):
+            manager.get("dev:tap-to-target")
+
     def test_loader_output_not_json(
         self,
         manager: StateStoreManager,

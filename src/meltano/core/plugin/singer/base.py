@@ -141,7 +141,7 @@ class SingerPlugin(BasePlugin):
     async def before_cleanup(self, invoker: PluginInvoker) -> None:
         """Delete configuration file."""
         config_path = invoker.files["config"]
-        config_path.unlink()
+        config_path.unlink(missing_ok=True)
         logger.debug("Deleted configuration at %s", config_path)
 
     @hook("before_invoke")
