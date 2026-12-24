@@ -35,16 +35,8 @@ This project adheres to [Semantic Versioning](http://semver.org/) and [Keep a Ch
 ### 📚 Documentation Improvements
 
 - [#10498](https://github.com/meltano/meltano/issues/10498) Improve titles and descriptions on pages flagged by Bing
-- [#10497](https://github.com/meltano/meltano/issues/10497) Add 2026-12-15 Cloud changelog entry
 - [#10462](https://github.com/meltano/meltano/issues/10462) Rewrite the Meltano Cloud docs for the new UI
-- [#10493](https://github.com/meltano/meltano/issues/10493) Redirect /getting-started to /getting-started/which-meltano
 - [#10463](https://github.com/meltano/meltano/issues/10463) Update docs with clearer naming and explanations of Meltano AI
-- [#10478](https://github.com/meltano/meltano/issues/10478) Fix SEO issues reported by Ahrefs for docs.meltano.com
-- [#10466](https://github.com/meltano/meltano/issues/10466) Add 2026-11-30 Cloud changelog entry
-- [#10439](https://github.com/meltano/meltano/issues/10439) Add summary to 2026-11-09 Cloud changelog entry
-- [#10437](https://github.com/meltano/meltano/issues/10437) Add 2026-11-09 Cloud changelog entry
-- [#10429](https://github.com/meltano/meltano/issues/10429) Add 2026-11-02 Cloud changelog entry
-- [#10424](https://github.com/meltano/meltano/issues/10424) Add 2026-10-28 Cloud changelog entry
 - [#10423](https://github.com/meltano/meltano/issues/10423) Documented Arrow `BATCH` support in `tap-mongodb`
 - [#10401](https://github.com/meltano/meltano/issues/10401) Add CloudWatch, GitLab, Solarvista Live and Chromadb connector pages
 - [#10389](https://github.com/meltano/meltano/issues/10389) Document Databricks support
