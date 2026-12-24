@@ -48,7 +48,9 @@ async def _write_line_writer(
 
 async def capture_subprocess_output(
     reader: asyncio.StreamReader | None,
-    *line_writers: SubprocessOutputWriter,
+    *line_writers: (
+        SubprocessOutputWriter | asyncio.StreamWriter | TransformedStreamWriter
+    ),
 ) -> None:
     """Capture in real time the output stream of a subprocess that is run async.
 
@@ -62,7 +64,7 @@ async def capture_subprocess_output(
     Args:
         reader: `asyncio.StreamReader` object that is the output stream of the
             subprocess.
-        line_writers: A `StreamWriter`, or object has a compatible writelines method.
+        line_writers: A `StreamWriter`, or an object with a `writeline` method.
     """
     while reader and not reader.at_eof():
         line = await reader.readline()
