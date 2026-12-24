@@ -96,9 +96,9 @@ def _warn_if_loader_reads_state(project: Project, loader: PluginContext) -> None
     reads_state = loader.get_config("_state_mode") == STATE_MODE_READ_WRITE
     if reads_state and not is_state_backend(project, loader.name):
         logger.warning(
-            "Loader '%s' reads the state of its own pipelines from its "
-            "destination, so a `meltano state` change to that state does not "
-            "affect its runs. To change the state that the loader reads, also "
+            "Loader '%s' reads the state of the pipelines that load into it from "
+            "its destination, so a `meltano state` change to that state does not "
+            "affect these pipelines. To change the state that the loader reads, also "
             "run the command with `MELTANO_STATE_BACKEND_URI=loader://%s`.",
             loader.name,
             loader.name,
