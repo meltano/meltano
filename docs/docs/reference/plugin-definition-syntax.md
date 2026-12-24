@@ -158,7 +158,7 @@ Note: This capability must be declared in order to use incremental data replicat
 
 #### Loaders
 
-Declares that the plugin can store state in the destination. The loader must accept these CLI options:
+Declares that the plugin can store [state](/guide/integration#incremental-replication-state) in the destination. The loader must accept these CLI options:
 
 - `--state-namespace NAMESPACE`: where in the destination to store state, such as a schema
 - `--state-id STATE_ID`: store the state of the load under this state ID
@@ -179,7 +179,7 @@ With `--state-id`, the loader stores the latest Singer state that it receives, w
 
 Meltano does not lock the state that a loader stores. Pipelines with different state IDs can run at the same time, so storing one state must not affect the others.
 
-In `meltano run`, `meltano el` and `meltano elt`, a loader with this capability can store the state of the pipelines that load into it, with the [`state_mode` extra](/concepts/plugins#state-mode-extra). It can also be the [state backend](/concepts/state_backends#loader) of the project.
+In [`meltano run`](/reference/command-line-interface#run), [`meltano el`](/reference/command-line-interface#el) and [`meltano elt`](/reference/command-line-interface#elt), a loader with this capability can store the state of the pipelines that load into it, with the [`state_mode` extra](/concepts/plugins#state-mode-extra). It can also be the [state backend](/concepts/state_backends#loader) of the project.
 
 ### `about` capability
 
