@@ -10,7 +10,7 @@ Meltano's state backend system is highly extensible, allowing you to store pipel
 To create a custom state backend, you need to implement the `StateStoreManager` interface and any settings required to configure the backend. This guide shows you how to build a custom state backend that can integrate with any storage system.
 
 :::tip
-Before building a custom state backend, check if one of the [built-in state backends](/concepts/state_backends) meets your needs. Meltano includes support for system databases, local filesystems, major cloud storage providers, and [state-capable loaders](/concepts/state_backends#state-capable-loaders).
+Before building a custom state backend, check if one of the [built-in state backends](/concepts/state_backends) meets your needs. Meltano includes support for system databases, local filesystems, major cloud storage providers, and state-capable loaders.
 :::
 
 ```python

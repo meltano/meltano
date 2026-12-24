@@ -158,28 +158,44 @@ Note: This capability must be declared in order to use incremental data replicat
 
 #### Loaders
 
-Declares that the plugin can store [state](/guide/integration#incremental-replication-state) in the destination. The loader must accept these CLI options:
+Declares that the plugin can store [state](/guide/integration#incremental-replication-state) in the destination. Meltano can then use the loader [alongside the configured state backend](/concepts/state_backends#loader-alongside-the-configured-state-backend), or [as the configured state backend](/concepts/state_backends#loader-as-the-configured-state-backend).
+
+The loader must accept these CLI options:
 
 - `--state-namespace NAMESPACE`: where in the destination to store state, such as a schema
 - `--state-id STATE_ID`: store the state of the load under this state ID
 - `--read-state`: print all stored states as JSON
 - `--write-state PATH`: store the states from a JSON file
 
-Meltano passes `--state-namespace` with each of the other options. Its value is the [`state_namespace` extra](/concepts/plugins#state-namespace-extra) of the loader, `meltano` by default. Meltano uses the other options as follows:
+Meltano passes the [`state_namespace` extra](/concepts/plugins#state-namespace-extra) as `--state-namespace` with each of the other options. The options that it uses depend on the [`state_mode` extra](/concepts/plugins#state-mode-extra) and the configured state backend:
 
 | | `--state-id` | `--read-state` | `--write-state` |
 | --- | --- | --- | --- |
-| [`state_mode: write-only`](/concepts/plugins#state-mode-extra) | Yes | No | No |
-| [`state_mode: read-write`](/concepts/plugins#state-mode-extra) | Yes | Yes | No |
-| [`state_backend.uri: loader://<name>`](/concepts/state_backends#state-capable-loaders) | Yes | Yes | Yes |
+| `state_mode: write-only` | Yes | No | No |
+| `state_mode: read-write` | Yes | Yes | No |
+| `state_backend.uri: loader://<name>` | Yes | Yes | Yes |
 
-With `--state-id`, the loader stores the latest Singer state that it receives, without changes, unless that state is empty. It stores a state after it writes the records that the state covers, and before it prints that state on stdout.
+With `--state-id`, the loader must store the latest Singer state that it receives:
 
-`--read-state` and `--write-state` use the same JSON object, `{"<state ID>": <Singer state>}`. `--read-state` prints `{}` when there are no states, and a value of `{}` in the `--write-state` file deletes the state of that ID. The two options cannot be combined. With either of them, the loader reads nothing from stdin, loads no data, prints nothing else on stdout, and exits with a non-zero code on an error.
+- Without changes
+- Only if the state is not empty
+- After it writes the records that the state covers
+- Before it prints the state on stdout
 
-Meltano does not lock the state that a loader stores. Pipelines with different state IDs can run at the same time, so storing one state must not affect the others.
+`--read-state` and `--write-state` use the same JSON format, `{"<state ID>": <Singer state>}`:
 
-In [`meltano run`](/reference/command-line-interface#run), [`meltano el`](/reference/command-line-interface#el) and [`meltano elt`](/reference/command-line-interface#elt), a loader with this capability can store the state of the pipelines that load into it, with the [`state_mode` extra](/concepts/plugins#state-mode-extra). It can also be the [state backend](/concepts/state_backends#state-capable-loaders) of the project.
+- `--read-state` prints `{}` if there are no stored states
+- `--write-state` deletes the state of an ID if its value is `{}`
+
+With either of these two options, the loader:
+
+- Does not read from stdin or load data
+- Prints nothing else on stdout
+- Exits with a non-zero code on an error
+
+The two options cannot be combined.
+
+Pipelines with different state IDs can run at the same time, so storing one state must not affect the others.
 
 ### `about` capability
 

@@ -829,19 +829,19 @@ export TARGET_EXAMPLE_DB__DIALECT=example-db
 - Options: `off`, `write-only`, `read-write`
 - Default: `off`
 
-A loader's `state_mode` [extra](/guide/configuration#plugin-extras) sets what a loader that declares the [`state` capability](/reference/plugin-definition-syntax#state-capability) does with the [state](/guide/integration#incremental-replication-state) of the pipelines that load into it, in addition to the configured [state backend](/concepts/state_backends):
+A loader's `state_mode` [extra](/guide/configuration#plugin-extras) sets whether the loader stores the state of the pipelines that load into it, in addition to the configured [state backend](/concepts/state_backends). The loader must declare the [`state` capability](/reference/plugin-definition-syntax#state-capability).
 
-- `off`: nothing
-- `write-only`: the loader also stores the state, but Meltano reads it from the configured state backend
-- `read-write`: the loader also stores the state, and Meltano reads it from the loader
+- `off`: the loader does not store state
+- `write-only`: the loader stores state, but Meltano reads state from the configured state backend
+- `read-write`: the loader stores state, and Meltano reads state from the loader
 
 :::info
 
-A loader that is the [configured state backend](/concepts/state_backends#state-capable-loaders) stores the state of the pipelines that load into it, regardless of the `state_mode` set. To store their state somewhere else, change the [`state_backend.uri`](/reference/settings#state_backenduri) setting.
+A loader that is the configured state backend stores state regardless of the `state_mode` set.
 
 :::
 
-Refer to [Loader alongside the configured state backend](/concepts/state_backends#loader-alongside-the-configured-state-backend) for how to start storing state in the destination of a loader.
+Refer to [Loader alongside the configured state backend](/concepts/state_backends#loader-alongside-the-configured-state-backend) for how to move existing pipelines to `read-write`.
 
 ##### How to use
 
@@ -885,11 +885,11 @@ export TARGET_POSTGRES__STATE_MODE=read-write
 - [Environment variable](/guide/configuration#configuring-settings): `<LOADER>__STATE_NAMESPACE`, e.g. `TARGET_POSTGRES__STATE_NAMESPACE`
 - Default: `meltano`
 
-A loader's `state_namespace` [extra](/guide/configuration#plugin-extras) sets where in the destination a loader that declares the [`state` capability](/reference/plugin-definition-syntax#state-capability) stores state, such as a schema.
+A loader's `state_namespace` [extra](/guide/configuration#plugin-extras) sets where in the destination the loader stores state, such as a schema. The loader must declare the [`state` capability](/reference/plugin-definition-syntax#state-capability).
 
 :::info
 
-By default, projects that load into the same database with a [state-capable loader](/concepts/state_backends#state-capable-loaders) share the `meltano` namespace, so we recommend giving each project its own namespace.
+By default, projects that load into the same database with a state-capable loader share the `meltano` namespace, so we recommend giving each project its own namespace.
 
 :::
 
