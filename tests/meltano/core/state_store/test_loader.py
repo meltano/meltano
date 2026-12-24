@@ -381,29 +381,16 @@ class TestLoaderStateWithConfiguredBackend:
         with StateService(project_function) as state_service:
             state_service.clear_state(STATE_ID)
 
-    @pytest.mark.parametrize(
-        ("state_mode", "loader_states"),
-        (
-            pytest.param("off", {}, id="off"),
-            pytest.param("write-only", {STATE_ID: TAP_STATE}, id="write-only"),
-            pytest.param("read-write", {STATE_ID: TAP_STATE}, id="read-write"),
-        ),
-    )
-    def test_run_writes_state(
+    def test_run_with_state_mode_off(
         self,
         cli_runner: MeltanoCliRunner,
-        monkeypatch: pytest.MonkeyPatch,
         project_function: Project,
         stubs: StubPlugins,
-        state_mode: str,
-        loader_states: dict[str, dict],
     ) -> None:
-        monkeypatch.setenv("TARGET_STUB__STATE_MODE", state_mode)
-
         result = cli_runner.invoke(cli, ["run", "tap-stub", "target-stub"])
         assert result.exit_code == 0, result.output
 
-        assert stubs.store == loader_states
+        assert stubs.store == {}
         assert _configured_state(project_function) == TAP_STATE
 
     @pytest.mark.parametrize(

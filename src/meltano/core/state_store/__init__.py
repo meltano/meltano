@@ -167,19 +167,20 @@ def state_store_manager_for_loader(
     Returns:
         The relevant StateStoreManager instance.
     """
-    configured = state_store_manager_from_project_settings(
-        settings_service,
-        loader.session,
-    )
-    is_configured = is_state_backend(settings_service.project, loader.name)
-    if not is_configured and loader.get_config("_state_mode") != STATE_MODE_READ_WRITE:
-        return configured
+    configured = None
+    if not is_state_backend(settings_service.project, loader.name):
+        configured = state_store_manager_from_project_settings(
+            settings_service,
+            loader.session,
+        )
+        if loader.get_config("_state_mode") != STATE_MODE_READ_WRITE:
+            return configured
 
     return LoaderStateStoreManager(
         project=settings_service.project,
         loader_name=loader.name,
         session=loader.session,
-        configured=None if is_configured else configured,
+        configured=configured,
         settings_service=loader.settings_service,
     )
 

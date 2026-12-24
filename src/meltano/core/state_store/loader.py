@@ -194,15 +194,16 @@ class LoaderStateStoreManager(StateStoreManager):
 
     async def read_states_async(self) -> None:
         """Read the states on the running event loop, and keep them for a read."""
-        self._read_states(await self._invoke("--read-state"))
+        self._states = self._parse_states(await self._invoke("--read-state"))
 
-    def _read_states(self, output: str | None = None) -> dict[str, dict[str, t.Any]]:
-        if self._states is not None:
-            return self._states
-        if output is None:
-            output = self._run("--read-state")
+    def _read_states(self) -> dict[str, dict[str, t.Any]]:
+        if self._states is None:
+            self._states = self._parse_states(self._run("--read-state"))
+        return self._states
+
+    def _parse_states(self, output: str) -> dict[str, dict[str, t.Any]]:
         try:
-            self._states = json.loads(output)
+            return json.loads(output)
         except json.JSONDecodeError as err:
             msg = f"Loader '{self.loader.name}' printed state that is not JSON: {err}"
             raise LoaderStateError(
@@ -212,7 +213,6 @@ class LoaderStateStoreManager(StateStoreManager):
                     "and prints nothing else on stdout"
                 ),
             ) from err
-        return self._states
 
     def _write_states(self, states: dict[str, dict[str, t.Any]]) -> None:
         self._states = None
