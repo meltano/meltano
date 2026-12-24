@@ -3,6 +3,52 @@
 All notable changes to this project will be documented in this file.
 This project adheres to [Semantic Versioning](http://semver.org/) and [Keep a Changelog](http://keepachangelog.com/).
 
+## v4.5.0 (2026-12-24)
+
+### ✨ New
+
+- [#10502](https://github.com/meltano/meltano/issues/10502) Store pipeline state with a loader that declares the `state` capability
+- [#10422](https://github.com/meltano/meltano/issues/10422) Log Python warnings as structured events instead of raw text
+- [#10409](https://github.com/meltano/meltano/issues/10409) Accept the `target-schema` and `validate-records` loader capabilities in `meltano.yml`
+- [#10408](https://github.com/meltano/meltano/issues/10408) Accept the `start-date` extractor capability in `meltano.yml`
+- [#10407](https://github.com/meltano/meltano/issues/10407) Use lazy imports in the Meltano CLI (Python 3.15+)
+- [#10378](https://github.com/meltano/meltano/issues/10378) Add configuration for job heartbeat frequency -- _**Thanks @stevenlw-porpoise!**_
+
+### 🐛 Fixes
+
+- [#10416](https://github.com/meltano/meltano/issues/10416) Close `meltano run` per-block systemdb sessions for evens where the blocks never run (`--dry-run`, `--only-install`, etc.)
+- [#10412](https://github.com/meltano/meltano/issues/10412) Add `supported_python_versions` to the JSON schema
+- [#10399](https://github.com/meltano/meltano/issues/10399) Allow SQLAlchemy 2.1.x (Python 3.11+ only)
+- [#10396](https://github.com/meltano/meltano/issues/10396) Add an explicit dependency on `botocore` since it is imported in S3 state backend
+- [#10391](https://github.com/meltano/meltano/issues/10391) Install `colorama` on Windows for colored terminal output support
+
+### ⚙️ Under the Hood
+
+- [#10504](https://github.com/meltano/meltano/issues/10504) Move the subprocess output capture out of the logging package
+- [#10398](https://github.com/meltano/meltano/issues/10398) Fixed typing of `Job.state` comparator and made it a class method
+
+### ⚡ Performance Improvements
+
+- [#10468](https://github.com/meltano/meltano/issues/10468) Stop settings lookups from slowing down with every env var -- _**Thanks @kidlab!**_
+- [#10379](https://github.com/meltano/meltano/issues/10379) Add system database index to runs table on (`job_name`, `state`, `started_at`) to improve performance on startup queries -- _**Thanks @stevenlw-porpoise!**_
+
+### 📚 Documentation Improvements
+
+- [#10498](https://github.com/meltano/meltano/issues/10498) Improve titles and descriptions on pages flagged by Bing
+- [#10497](https://github.com/meltano/meltano/issues/10497) Add 2026-12-15 Cloud changelog entry
+- [#10462](https://github.com/meltano/meltano/issues/10462) Rewrite the Meltano Cloud docs for the new UI
+- [#10493](https://github.com/meltano/meltano/issues/10493) Redirect /getting-started to /getting-started/which-meltano
+- [#10463](https://github.com/meltano/meltano/issues/10463) Update docs with clearer naming and explanations of Meltano AI
+- [#10478](https://github.com/meltano/meltano/issues/10478) Fix SEO issues reported by Ahrefs for docs.meltano.com
+- [#10466](https://github.com/meltano/meltano/issues/10466) Add 2026-11-30 Cloud changelog entry
+- [#10439](https://github.com/meltano/meltano/issues/10439) Add summary to 2026-11-09 Cloud changelog entry
+- [#10437](https://github.com/meltano/meltano/issues/10437) Add 2026-11-09 Cloud changelog entry
+- [#10429](https://github.com/meltano/meltano/issues/10429) Add 2026-11-02 Cloud changelog entry
+- [#10424](https://github.com/meltano/meltano/issues/10424) Add 2026-10-28 Cloud changelog entry
+- [#10423](https://github.com/meltano/meltano/issues/10423) Documented Arrow BATCH support in tap-mongodb
+- [#10401](https://github.com/meltano/meltano/issues/10401) Add CloudWatch, GitLab, Solarvista Live and Chromadb connector pages
+- [#10389](https://github.com/meltano/meltano/issues/10389) Document Databricks support
+
 ## v4.4.1 (2026-10-07)
 
 ### 🐛 Fixes
