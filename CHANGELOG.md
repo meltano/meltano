@@ -16,10 +16,10 @@ This project adheres to [Semantic Versioning](http://semver.org/) and [Keep a Ch
 
 ### 🐛 Fixes
 
-- [#10416](https://github.com/meltano/meltano/issues/10416) Close `meltano run` per-block systemdb sessions for evens where the blocks never run (`--dry-run`, `--only-install`, etc.)
+- [#10416](https://github.com/meltano/meltano/issues/10416) Close `meltano run` per-block systemdb sessions for events where the blocks never run (`--dry-run`, `--only-install`, etc.)
 - [#10412](https://github.com/meltano/meltano/issues/10412) Add `supported_python_versions` to the JSON schema
 - [#10399](https://github.com/meltano/meltano/issues/10399) Allow SQLAlchemy 2.1.x (Python 3.11+ only)
-- [#10396](https://github.com/meltano/meltano/issues/10396) Add an explicit dependency on `botocore` since it is imported in S3 state backend
+- [#10396](https://github.com/meltano/meltano/issues/10396) Add an explicit dependency on `botocore` since it is imported in the S3 state backend
 - [#10391](https://github.com/meltano/meltano/issues/10391) Install `colorama` on Windows for colored terminal output support
 
 ### ⚙️ Under the Hood
@@ -30,7 +30,7 @@ This project adheres to [Semantic Versioning](http://semver.org/) and [Keep a Ch
 ### ⚡ Performance Improvements
 
 - [#10468](https://github.com/meltano/meltano/issues/10468) Stop settings lookups from slowing down with every env var -- _**Thanks @kidlab!**_
-- [#10379](https://github.com/meltano/meltano/issues/10379) Add system database index to runs table on (`job_name`, `state`, `started_at`) to improve performance on startup queries -- _**Thanks @stevenlw-porpoise!**_
+- [#10379](https://github.com/meltano/meltano/issues/10379) Add system database index to `runs` table on (`job_name`, `state`, `started_at`) to improve performance on startup queries -- _**Thanks @stevenlw-porpoise!**_
 
 ### 📚 Documentation Improvements
 
@@ -45,7 +45,7 @@ This project adheres to [Semantic Versioning](http://semver.org/) and [Keep a Ch
 - [#10437](https://github.com/meltano/meltano/issues/10437) Add 2026-11-09 Cloud changelog entry
 - [#10429](https://github.com/meltano/meltano/issues/10429) Add 2026-11-02 Cloud changelog entry
 - [#10424](https://github.com/meltano/meltano/issues/10424) Add 2026-10-28 Cloud changelog entry
-- [#10423](https://github.com/meltano/meltano/issues/10423) Documented Arrow BATCH support in tap-mongodb
+- [#10423](https://github.com/meltano/meltano/issues/10423) Documented Arrow `BATCH` support in `tap-mongodb`
 - [#10401](https://github.com/meltano/meltano/issues/10401) Add CloudWatch, GitLab, Solarvista Live and Chromadb connector pages
 - [#10389](https://github.com/meltano/meltano/issues/10389) Document Databricks support
 
