@@ -224,7 +224,7 @@ If credentials are not provided via any of the above settings, Meltano will use 
 
 A loader that declares the [`state` capability](/reference/plugin-definition-syntax#state-capability) can store state in its own destination, such as a table in a data warehouse. You do not need an extra package or connection settings, because Meltano uses the existing configuration of the loader.
 
-The [`state_namespace` extra](/concepts/plugins#state-namespace-extra) sets where in the destination the loader stores state. For example, a SQL loader stores state in a table in the `meltano` schema by default. The loader needs permission to create that table, and the schema if it does not exist.
+The [`state_namespace` extra](/concepts/plugins#state-namespace-extra) sets where in the destination the loader stores state. For example, a SQL loader stores state in a table in the `meltano` schema by default.
 
 You can use a state-capable loader in two ways:
 
