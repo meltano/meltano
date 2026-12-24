@@ -222,7 +222,7 @@ If credentials are not provided via any of the above settings, Meltano will use 
 
 ### State-capable loaders
 
-A loader that declares the [`state` capability](/reference/plugin-definition-syntax#state-capability) can store state in its own destination, such as a table in the data warehouse. This needs no extra package or connection settings, because Meltano runs the loader with its own configuration to read and store state. Meltano passes the [`state_namespace` extra](/concepts/plugins#state-namespace-extra) of the loader as `--state-namespace`, which is `meltano` by default. For example, a SQL loader stores the state in a `meltano` schema.
+A loader that declares the [`state` capability](/reference/plugin-definition-syntax#state-capability) can store state in its own destination, such as a table in the data warehouse. This needs no extra package or connection settings, because Meltano runs the loader with its own configuration to read and store state. The [`state_namespace` extra](/concepts/plugins#state-namespace-extra) of the loader sets where in the destination, and is `meltano` by default. For example, a SQL loader stores the state in a table in the `meltano` schema, so it needs permission to create that table, and the schema if it does not exist.
 
 #### Loader alongside the configured state backend
 
@@ -249,7 +249,7 @@ To store the state of these pipelines in the destination of the loader:
 
 To go back, set the extra to `write-only` or `off`. The configured state backend has the current state, so you do not need to copy it.
 
-When the extra is `write-only` or `read-write`, the loader stores the state after it loads the records that the state covers. A SQL loader needs permission to create a table in the schema of the `state_namespace` extra, and to create that schema if it does not exist. In a run that merges state, such as a run with `--state-strategy merge`, or with `--full-refresh` and the default state strategy, Meltano merges each state from the extractor onto the stored state before it passes the state to the loader.
+When the extra is `write-only` or `read-write`, the loader stores the state after it loads the records that the state covers. In a run that merges state, such as a run with `--state-strategy merge`, or with `--full-refresh` and the default state strategy, Meltano merges each state from the extractor onto the stored state before it passes the state to the loader.
 
 When the extra is `read-write`, a run fails if the loader has no state for the pipeline but the configured state backend has. This happens, for example, after the destination is dropped or replaced, after the `state_namespace` extra changes, or when step 2 was skipped. You can choose how to continue:
 
@@ -281,7 +281,7 @@ The loader stores the Singer state of each state ID, so `meltano state get` and 
 
 :::info
 
-During each load, the loader also stores the state of the pipeline that loads into it, regardless of the `state_mode` set.
+When a pipeline loads into this loader, the loader stores the state itself during the load, regardless of the `state_mode` set. Meltano does not store it a second time.
 
 :::
 
