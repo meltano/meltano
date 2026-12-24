@@ -88,6 +88,7 @@ runs:
         push: false
 
     - name: Load the amd64 image for scanning
+      id: load-image
       uses: docker/build-push-action@c3c9e263c25d99ce0380d002d59b67737d91b0dc # v7.4.0
       with:
         context: .
@@ -98,20 +99,11 @@ runs:
         platforms: linux/amd64
         load: true
 
-    - name: Get the ID of the image
-      id: get-image-id
-      shell: bash
-      run: |
-        docker images
-        echo "id=$(docker images -q --no-trunc ${INPUTS_REGISTRY}/meltano/meltano | head -n 1)" >> $GITHUB_OUTPUT
-      env:
-        INPUTS_REGISTRY: ${{ inputs.registry }}
-
     - name: Scan the image with 'anchore/scan-action'
       id: anchore-scan
       uses: anchore/scan-action@11983a512817154c80a9db660c1a184be7513ed6 # v7.4.3
       with:
-        image: ${{ steps.get-image-id.outputs.id }}
+        image: ${{ steps.load-image.outputs.imageid }}
         # The job will be failed in a later step if necessary so as to provide a link to the results
         fail-build: false
         severity-cutoff: "critical"
