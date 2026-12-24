@@ -837,8 +837,7 @@ A loader's `state_mode` [extra](/guide/configuration#plugin-extras) sets what a 
 
 :::info
 
-A loader that is the [configured state backend](/concepts/state_backends#loader) stores the state of the pipelines that load into it with all three values.
-To stop that, change the [`state_backend.uri`](/reference/settings#state_backenduri) setting.
+A loader that is the [configured state backend](/concepts/state_backends#loader) stores the state of the pipelines that load into it with all three values. To stop that, change the [`state_backend.uri`](/reference/settings#state_backenduri) setting.
 
 :::
 
@@ -886,8 +885,7 @@ export TARGET_POSTGRES__STATE_MODE=read-write
 - [Environment variable](/guide/configuration#configuring-settings): `<LOADER>__STATE_NAMESPACE`, e.g. `TARGET_POSTGRES__STATE_NAMESPACE`
 - Default: `meltano`
 
-A loader's `state_namespace` [extra](/guide/configuration#plugin-extras) sets where in the destination a loader that declares the [`state` capability](/reference/plugin-definition-syntax#state-capability) stores state, such as a schema.
-Meltano passes it to the loader as `--state-namespace`.
+A loader's `state_namespace` [extra](/guide/configuration#plugin-extras) sets where in the destination a loader that declares the [`state` capability](/reference/plugin-definition-syntax#state-capability) stores state, such as a schema. Meltano passes it to the loader as `--state-namespace`.
 
 :::info
 

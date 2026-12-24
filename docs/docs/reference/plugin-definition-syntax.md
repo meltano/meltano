@@ -165,9 +165,7 @@ Declares that the plugin can store state in the destination. The loader must acc
 - `--read-state`: print all stored states as JSON
 - `--write-state PATH`: store the states from a JSON file
 
-Meltano passes `--state-namespace` with each of the other options.
-Its value is the [`state_namespace` extra](/concepts/plugins#state-namespace-extra) of the loader, `meltano` by default.
-Meltano uses the other options as follows:
+Meltano passes `--state-namespace` with each of the other options. Its value is the [`state_namespace` extra](/concepts/plugins#state-namespace-extra) of the loader, `meltano` by default. Meltano uses the other options as follows:
 
 | | `--state-id` | `--read-state` | `--write-state` |
 | --- | --- | --- | --- |
@@ -175,13 +173,9 @@ Meltano uses the other options as follows:
 | [`state_mode: read-write`](/concepts/plugins#state-mode-extra) | Yes | Yes | No |
 | [`state_backend.uri: loader://<name>`](/concepts/state_backends#loader) | Yes | Yes | Yes |
 
-With `--state-id`, the loader stores the latest non-empty Singer state that it receives, without changes.
-It stores a state after it writes the records that the state covers, and before it prints that state on stdout.
+With `--state-id`, the loader stores the latest non-empty Singer state that it receives, without changes. It stores a state after it writes the records that the state covers, and before it prints that state on stdout.
 
-`--read-state` and `--write-state` use the same JSON object, `{"<state ID>": <Singer state>}`.
-`--read-state` prints `{}` when there are no states, and a value of `{}` in the `--write-state` file deletes the state of that ID.
-The two options cannot be combined.
-With either of them, the loader reads nothing from stdin, loads no data, prints nothing else on stdout, and exits with a non-zero code on an error.
+`--read-state` and `--write-state` use the same JSON object, `{"<state ID>": <Singer state>}`. `--read-state` prints `{}` when there are no states, and a value of `{}` in the `--write-state` file deletes the state of that ID. The two options cannot be combined. With either of them, the loader reads nothing from stdin, loads no data, prints nothing else on stdout, and exits with a non-zero code on an error.
 
 Meltano does not lock state, so the loader needs no lock.
 
