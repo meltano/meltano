@@ -249,7 +249,7 @@ With `read-write`, Meltano reads state only from the loader, and does not fall b
 
 :::
 
-This can happen after the destination is replaced or `state_namespace` changes. Meltano cannot tell whether the destination still holds the data that the state covers, so you choose how to continue:
+The loader can be missing state that the configured state backend has, for example after the destination is replaced or `state_namespace` changes. Meltano cannot tell whether the destination still holds the data that this state covers, so you choose how to continue:
 
 - To load all data again, run with `--full-refresh --state-strategy overwrite`
 - To continue from the state in the configured state backend, run once with `state_mode` set to `write-only`
@@ -262,7 +262,7 @@ Before you use `read-write` for pipelines that already have state, [migrate the 
 
 :::
 
-To change the state in both places, run the command again with the loader as the state backend:
+To change the state in both the configured state backend and the loader, run the `meltano state` command once for each:
 
 ```bash
 meltano state set dev:tap-github-to-target-postgres --input-file state.json
