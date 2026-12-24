@@ -423,7 +423,7 @@ for state_file in *-state.json; do meltano state set --force ${state_file%-state
 
 ### Migrating to a state-capable loader
 
-To use a [loader as the configured state backend](#loader-as-the-configured-state-backend), follow the steps above.
+To use a [loader as the configured state backend](#loader-as-the-configured-state-backend), copy the state with `meltano state get` and `meltano state set`, as in the example above.
 
 To use a [loader alongside the configured state backend](#loader-alongside-the-configured-state-backend) with `read-write`, you do not need to copy state:
 
