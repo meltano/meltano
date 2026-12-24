@@ -243,12 +243,18 @@ The configured state backend is the one that the [`state_backend.uri`](/referenc
 
 Meltano stores the state of each run in the configured state backend, regardless of the `state_mode` set.
 
-Before you use `read-write` for pipelines that already have state, [migrate the state to the loader](#migrating-to-a-state-capable-loader).
+:::info
 
-With `read-write`, a run fails if the configured state backend has state for the pipeline but the loader does not. This prevents an unexpected full load, for example after the destination is replaced or `state_namespace` changes. You can choose how to continue:
+With `read-write`, Meltano reads state only from the loader, and does not fall back to the configured state backend. If only the configured state backend has state for a pipeline, the run fails.
+
+:::
+
+The loader can be missing state that the configured state backend has, for example after the destination is replaced or `state_namespace` changes. Meltano cannot tell whether the destination still holds the data that this state covers, so you choose how to continue:
 
 - To load all data again, run with `--full-refresh --state-strategy overwrite`
 - To continue from the state in the configured state backend, run once with `state_mode` set to `write-only`
+
+Before you use `read-write` for pipelines that already have state, [migrate the state to the loader](#migrating-to-a-state-capable-loader).
 
 :::info
 
@@ -256,7 +262,7 @@ With `read-write`, a run fails if the configured state backend has state for the
 
 :::
 
-To change the state in both places, run the command again with the loader as the state backend:
+To change the state in both the configured state backend and the loader, run the `meltano state` command once for each:
 
 ```bash
 meltano state set dev:tap-github-to-target-postgres --input-file state.json
@@ -273,11 +279,7 @@ meltano config set meltano state_backend.uri loader://target-snowflake
 
 `meltano state` commands then use the state in that loader.
 
-:::info
-
 A loader that is the configured state backend stores state regardless of the `state_mode` set. When a pipeline loads into that loader, the state is stored only once.
-
-:::
 
 `meltano state` commands run the loader outside of a pipeline context, which can affect the configuration of the loader:
 
