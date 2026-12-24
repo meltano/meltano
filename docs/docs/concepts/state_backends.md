@@ -243,22 +243,7 @@ The configured state backend is the one that the [`state_backend.uri`](/referenc
 
 Meltano stores the state of each run in the configured state backend, regardless of the `state_mode` set.
 
-To move existing pipelines to `read-write`:
-
-1. Set `state_mode` to `write-only`:
-
-   ```bash
-   meltano config set target-postgres _state_mode write-only
-   ```
-
-2. Run each pipeline that loads into the loader once, so that the loader stores the current state
-3. Set `state_mode` to `read-write`:
-
-   ```bash
-   meltano config set target-postgres _state_mode read-write
-   ```
-
-To go back, set `state_mode` to `write-only` or `off`. The configured state backend already has the current state. To use `read-write` again after `off`, repeat these steps, because the state in the loader is then out of date.
+Before you use `read-write` for pipelines that already have state, [migrate the state to the loader](#migrating-to-a-state-capable-loader).
 
 With `read-write`, a run fails if the configured state backend has state for the pipeline but the loader does not. This prevents an unexpected full load, for example after the destination is replaced or `state_namespace` changes. You can choose how to continue:
 
@@ -435,3 +420,24 @@ Now loop through the state json files and set state in S3 for each one:
 ```shell
 for state_file in *-state.json; do meltano state set --force ${state_file%-state.json} --input-file $state_file; done
 ```
+
+### Migrating to a state-capable loader
+
+To use a [loader as the configured state backend](#loader-as-the-configured-state-backend), follow the steps above.
+
+To use a [loader alongside the configured state backend](#loader-alongside-the-configured-state-backend) with `read-write`, you do not need to copy state:
+
+1. Set `state_mode` to `write-only`:
+
+   ```bash
+   meltano config set target-postgres _state_mode write-only
+   ```
+
+2. Run each pipeline that loads into the loader once, so that the loader stores the current state
+3. Set `state_mode` to `read-write`:
+
+   ```bash
+   meltano config set target-postgres _state_mode read-write
+   ```
+
+To go back, set `state_mode` to `write-only` or `off`. The configured state backend already has the current state. To use `read-write` again after `off`, repeat these steps, because the state in the loader is then out of date.
