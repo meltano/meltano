@@ -832,12 +832,12 @@ export TARGET_EXAMPLE_DB__DIALECT=example-db
 A loader's `state_mode` [extra](/guide/configuration#plugin-extras) sets what a loader that declares the [`state` capability](/reference/plugin-definition-syntax#state-capability) does with the [state](/guide/integration#incremental-replication-state) of the pipelines that load into it, in addition to the configured [state backend](/concepts/state_backends):
 
 - `off`: nothing
-- `write-only`: the loader also stores the state, but runs read it from the configured state backend
-- `read-write`: the loader also stores the state, and runs read it from the loader
+- `write-only`: the loader also stores the state, but Meltano reads it from the configured state backend
+- `read-write`: the loader also stores the state, and Meltano reads it from the loader
 
 :::info
 
-A loader that is the [configured state backend](/concepts/state_backends#state-capable-loaders) stores the state of the pipelines that load into it with all three values. To store their state somewhere else, change the [`state_backend.uri`](/reference/settings#state_backenduri) setting.
+A loader that is the [configured state backend](/concepts/state_backends#state-capable-loaders) stores the state of the pipelines that load into it, regardless of the `state_mode` set. To store their state somewhere else, change the [`state_backend.uri`](/reference/settings#state_backenduri) setting.
 
 :::
 
