@@ -279,11 +279,7 @@ meltano config set meltano state_backend.uri loader://target-snowflake
 
 `meltano state` commands then use the state in that loader.
 
-:::info
-
 A loader that is the configured state backend stores state regardless of the `state_mode` set. When a pipeline loads into that loader, the state is stored only once.
-
-:::
 
 `meltano state` commands run the loader outside of a pipeline context, which can affect the configuration of the loader:
 

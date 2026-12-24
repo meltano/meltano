@@ -835,11 +835,7 @@ A loader's `state_mode` [extra](/guide/configuration#plugin-extras) sets whether
 - `write-only`: the loader stores state, but Meltano reads state from the configured state backend
 - `read-write`: the loader stores state, and Meltano reads state only from the loader
 
-:::info
-
 A loader that is the configured state backend stores state regardless of the `state_mode` set.
-
-:::
 
 Before you use `read-write` for pipelines that already have state, [migrate the state to the loader](/concepts/state_backends#migrating-to-a-state-capable-loader).
 
