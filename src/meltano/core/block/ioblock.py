@@ -8,7 +8,7 @@ from abc import ABC, abstractmethod
 if t.TYPE_CHECKING:
     from asyncio import StreamWriter, Task
 
-    from meltano.core.logging.utils import SubprocessOutputWriter
+    from meltano.core.utils.subprocess_io import SubprocessOutputWriter
 
 
 class IOBlock(ABC):

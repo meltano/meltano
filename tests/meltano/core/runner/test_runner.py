@@ -8,9 +8,9 @@ import pytest
 
 from meltano.core._state import StateStrategy
 from meltano.core.job import Job, Payload, State
-from meltano.core.logging.utils import capture_subprocess_output
 from meltano.core.plugin_invoker import PluginInvoker
 from meltano.core.runner.singer import SingerRunner
+from meltano.core.utils.subprocess_io import capture_subprocess_output
 
 if t.TYPE_CHECKING:
     from pathlib import Path

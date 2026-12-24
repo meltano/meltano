@@ -9,9 +9,9 @@ import typing as t
 from contextlib import suppress
 
 from meltano.core.block.ioblock import IOBlock
-from meltano.core.logging import capture_subprocess_output
 from meltano.core.plugin import PluginType
 from meltano.core.runner import RunnerError
+from meltano.core.utils.subprocess_io import capture_subprocess_output
 
 if sys.version_info >= (3, 12):
     from typing import override  # noqa: ICN003
@@ -23,9 +23,9 @@ if t.TYPE_CHECKING:
     from collections.abc import Sequence
 
     from meltano.core.elt_context import PluginContext
-    from meltano.core.logging.utils import SubprocessOutputWriter
     from meltano.core.plugin_invoker import PluginInvoker
     from meltano.core.project import Project
+    from meltano.core.utils.subprocess_io import SubprocessOutputWriter
 
 PRODUCERS = (PluginType.EXTRACTORS, PluginType.MAPPERS)
 CONSUMERS = (PluginType.LOADERS, PluginType.MAPPERS)

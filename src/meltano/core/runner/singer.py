@@ -8,11 +8,13 @@ import typing as t
 
 import structlog
 
-from meltano.core.logging import capture_subprocess_output
-from meltano.core.logging.utils import TransformedStreamWriter
 from meltano.core.plugin import PluginType
 from meltano.core.runner import Runner, RunnerError
 from meltano.core.utils import human_size
+from meltano.core.utils.subprocess_io import (
+    TransformedStreamWriter,
+    capture_subprocess_output,
+)
 
 if t.TYPE_CHECKING:
     from meltano.core.elt_context import ELTContext

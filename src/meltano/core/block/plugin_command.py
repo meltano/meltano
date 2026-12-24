@@ -19,10 +19,10 @@ from meltano.core.runner import RunnerError
 if t.TYPE_CHECKING:
     from pathlib import Path
 
-    from meltano.core.logging.utils import SubprocessOutputWriter
     from meltano.core.plugin.project_plugin import ProjectPlugin
     from meltano.core.plugin_invoker import PluginInvoker
     from meltano.core.project import Project
+    from meltano.core.utils.subprocess_io import SubprocessOutputWriter
 
 logger = structlog.getLogger(__name__)
 

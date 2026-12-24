@@ -6,7 +6,6 @@ __lazy_modules__ = {
     "asyncio",
     "meltano.core.db",
     "meltano.core.error",
-    "meltano.core.logging.utils",
     "meltano.core.plugin",
     "meltano.core.plugin.error",
     "meltano.core.plugin_install_service",
@@ -14,6 +13,7 @@ __lazy_modules__ = {
     "meltano.core.project",
     "meltano.core.tracking",
     "meltano.core.tracking.contexts",
+    "meltano.core.utils.subprocess_io",
     "sqlalchemy.orm",
 }
 
@@ -37,7 +37,6 @@ from meltano.cli.utils import (
 )
 from meltano.core.db import project_engine
 from meltano.core.error import AsyncSubprocessError
-from meltano.core.logging.utils import capture_subprocess_output
 from meltano.core.plugin.error import PluginNotFoundError
 from meltano.core.plugin_install_service import PluginInstallReason
 from meltano.core.plugin_invoker import (
@@ -46,6 +45,7 @@ from meltano.core.plugin_invoker import (
 )
 from meltano.core.tracking.contexts import CliEvent, PluginsTrackingContext
 from meltano.core.utils import run_async
+from meltano.core.utils.subprocess_io import capture_subprocess_output
 
 if t.TYPE_CHECKING:
     from sqlalchemy.orm import Session
