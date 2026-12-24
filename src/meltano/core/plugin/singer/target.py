@@ -11,12 +11,21 @@ from structlog.stdlib import get_logger
 
 from meltano.core.behavior.hookable import hook
 from meltano.core.job import Payload
-from meltano.core.setting_definition import SettingDefinition
+from meltano.core.setting_definition import SettingDefinition, SettingKind
 from meltano.core.state_service import (
     SINGER_STATE_KEY,
     StatePersistenceError,
     StateService,
 )
+from meltano.core.state_store.loader import (
+    STATE_MODE_OFF,
+    STATE_MODE_READ_WRITE,
+    STATE_MODE_WRITE_ONLY,
+    LoaderStateError,
+    is_state_backend,
+    state_namespace,
+)
+from meltano.core.utils import merge
 
 from . import PluginType, SingerPlugin
 
@@ -121,6 +130,40 @@ class BookmarkWriter:
             logger.debug(f"Incremental state: {new_state}")  # noqa: G004
 
 
+class StateMessageMerger:
+    """Merges each `STATE` message onto the state that a run starts from."""
+
+    def __init__(self, state: dict) -> None:
+        """Initialize the `StateMessageMerger`.
+
+        Args:
+            state: The state to merge onto. It keeps each merged value, so that a
+                later partial state keeps the bookmarks of an earlier one.
+        """
+        self.state = state
+
+    def __call__(self, line: bytes) -> bytes:
+        """Merge the value of a Singer message onto the state.
+
+        Args:
+            line: A Singer message.
+
+        Returns:
+            The message, with the merged state if it is a `STATE` message.
+        """
+        # A record can contain the same text, so parse only these lines and check
+        # the type.
+        if b'"STATE"' not in line:
+            return line
+
+        message = json.loads(line)
+        if message["type"] != "STATE":
+            return line
+
+        message["value"] = merge(message["value"], self.state)
+        return f"{json.dumps(message)}\n".encode()
+
+
 class SingerTarget(SingerPlugin):
     """A plugin for singer targets."""
 
@@ -129,6 +172,17 @@ class SingerTarget(SingerPlugin):
     EXTRA_SETTINGS: t.ClassVar[list[SettingDefinition]] = [
         *SingerPlugin.EXTRA_SETTINGS,
         SettingDefinition(name="_dialect", value="$MELTANO_LOADER_NAMESPACE"),
+        SettingDefinition(
+            name="_state_mode",
+            kind=SettingKind.OPTIONS,
+            value=STATE_MODE_OFF,
+            options=[
+                {"label": "Off", "value": STATE_MODE_OFF},
+                {"label": "Write-only", "value": STATE_MODE_WRITE_ONLY},
+                {"label": "Read-write", "value": STATE_MODE_READ_WRITE},
+            ],
+        ),
+        SettingDefinition(name="_state_namespace", value="meltano"),
     ]
 
     @override
@@ -141,7 +195,53 @@ class SingerTarget(SingerPlugin):
         Returns:
             Command-line args for target
         """
-        return ["--config", plugin_invoker.files["config"]]
+        args: list[str | Path] = ["--config", plugin_invoker.files["config"]]
+        if state_id := self.stored_state_id(plugin_invoker):
+            args += [
+                "--state-id",
+                state_id,
+                "--state-namespace",
+                state_namespace(plugin_invoker),
+            ]
+        return args
+
+    def stored_state_id(self, plugin_invoker: PluginInvoker) -> str | None:
+        """Get the ID of the state that the target stores itself.
+
+        The target stores the state of its pipeline when its `state_mode` extra is
+        `write-only` or `read-write`, or when it is the configured state backend.
+
+        Args:
+            plugin_invoker: PluginInvoker running this target.
+
+        Returns:
+            The state ID of the pipeline, or None if the target does not store it.
+
+        Raises:
+            LoaderStateError: If the target must store the state, but does not declare
+                the `state` capability.
+        """
+        elt_context = plugin_invoker.context
+        if not elt_context or not elt_context.job:
+            return None
+
+        is_backend = is_state_backend(
+            plugin_invoker.project, plugin_invoker.plugin.name
+        )
+        state_mode = plugin_invoker.plugin_config_extras["_state_mode"]
+        if state_mode == STATE_MODE_OFF and not is_backend:
+            return None
+
+        if "state" not in plugin_invoker.capabilities:
+            msg = f"Loader '{plugin_invoker.plugin.name}' cannot store state"
+            raise LoaderStateError(
+                msg,
+                instruction=(
+                    "Set the `state_mode` extra or a `loader://` state backend only "
+                    "for a loader that declares the `state` capability"
+                ),
+            )
+        return elt_context.job.job_name
 
     @property
     @override
@@ -178,6 +278,40 @@ class SingerTarget(SingerPlugin):
 
         self.setup_bookmark_writer(plugin_invoker)
 
+    @hook("before_invoke")
+    async def merge_state_hook(
+        self,
+        plugin_invoker: PluginInvoker,
+        exec_args: list[str] | None,  # noqa: ARG002
+    ) -> None:
+        """Merge each state onto the stored state in a run that merges state.
+
+        The target stores the state that it reads, so a merge run must pass it the
+        merged state.
+
+        Args:
+            plugin_invoker: The invocation handler of the plugin instance.
+            exec_args: The args of the invocation.
+        """
+        elt_context = plugin_invoker.context
+        if (
+            not elt_context
+            or not elt_context.session
+            or not elt_context.should_merge_states()
+            or not (state_id := self.stored_state_id(plugin_invoker))
+        ):
+            return
+
+        if (state := elt_context.initial_state) is None:
+            with StateService(
+                plugin_invoker.project,
+                elt_context.session,
+                loader=elt_context.loader,
+            ) as state_service:
+                stored = await state_service.get_state_async(state_id)
+            state = stored.get(SINGER_STATE_KEY, {})
+        plugin_invoker.stdin_transformer = StateMessageMerger(state)
+
     def setup_bookmark_writer(self, plugin_invoker: PluginInvoker) -> None:
         """Configure the bookmark writer.
 
@@ -195,6 +329,9 @@ class SingerTarget(SingerPlugin):
         """
         elt_context = plugin_invoker.context
         if not elt_context or not elt_context.job or not elt_context.session:
+            return
+
+        if is_state_backend(plugin_invoker.project, plugin_invoker.plugin.name):
             return
 
         payload_flag = (

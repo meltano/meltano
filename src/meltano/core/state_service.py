@@ -23,7 +23,9 @@ from meltano.core.job import Job, Payload, State
 from meltano.core.job_state import SINGER_STATE_KEY
 from meltano.core.project import Project
 from meltano.core.state_store import (
+    LoaderStateStoreManager,
     MeltanoState,
+    state_store_manager_for_loader,
     state_store_manager_from_project_settings,
 )
 
@@ -32,6 +34,7 @@ if t.TYPE_CHECKING:
 
     from sqlalchemy.orm import Session
 
+    from meltano.core.elt_context import PluginContext
     from meltano.core.state_store.base import StateStoreManager
 
 logger = structlog.getLogger(__name__)
@@ -51,7 +54,12 @@ class StateService:
     Currently only manages Singer state for Extract and Load jobs.
     """
 
-    def __init__(self, project: Project | None = None, session: Session | None = None):
+    def __init__(
+        self,
+        project: Project | None = None,
+        session: Session | None = None,
+        loader: PluginContext | None = None,
+    ):
         """Create a StateService object.
 
         Args:
@@ -60,9 +68,11 @@ class StateService:
                 The caller is responsible for managing the session lifecycle;
                 closing the ``StateService`` only closes the state store
                 manager, not the session.
+            loader: the loader of the pipeline, if the state is that of a run.
         """
         self.project = project or Project.find()
         self.session = session
+        self.loader = loader
         self._state_store_manager: StateStoreManager | None = None
 
     def __enter__(self) -> Self:
@@ -130,9 +140,13 @@ class StateService:
             StateStoreManager instance.
         """
         if not self._state_store_manager:
-            self._state_store_manager = state_store_manager_from_project_settings(
-                self.project.settings,
-                self.session,
+            self._state_store_manager = (
+                state_store_manager_for_loader(self.project.settings, self.loader)
+                if self.loader
+                else state_store_manager_from_project_settings(
+                    self.project.settings,
+                    self.session,
+                )
             )
         return self._state_store_manager
 
@@ -204,6 +218,25 @@ class StateService:
             Dict representing state that would be used in the next run.
         """
         logger.info("Reading state from %s", self.state_store_manager.label)
+        if state := self.state_store_manager.get(state_id=state_id):
+            return json.loads(state.json_merged())
+        return {}
+
+    async def get_state_async(self, state_id: str) -> dict:
+        """Get state for the given `state_id` inside a running event loop.
+
+        A loader backend starts the loader to read the state. This method runs the
+        loader on the event loop, so that `--timeout` and `SIGTERM` can stop it.
+
+        Args:
+            state_id: The `state_id` to get state for
+
+        Returns:
+            Dict representing state that would be used in the next run.
+        """
+        logger.info("Reading state from %s", self.state_store_manager.label)
+        if isinstance(self.state_store_manager, LoaderStateStoreManager):
+            await self.state_store_manager.read_states_async()
         if state := self.state_store_manager.get(state_id=state_id):
             return json.loads(state.json_merged())
         return {}

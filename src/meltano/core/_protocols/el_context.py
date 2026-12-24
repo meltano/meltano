@@ -11,6 +11,8 @@ class ELContextProtocol(t.Protocol):
     full_refresh: bool | None
     state_strategy: StateStrategy
     refresh_catalog: bool | None
+    #: The state that the run starts from, once a plugin of the pipeline has read it.
+    initial_state: dict | None = None
 
     def should_merge_states(self) -> bool:
         """Check whether the EL state is incomplete and should be merged."""

@@ -117,6 +117,7 @@ The capabilities vary by plugin type. Below are the capabilities organized by ty
 - [`stream-maps`](#stream-maps-capability)
 - [`activate-version`](#activate-version-capability)
 - [`batch`](#batch-capability)
+- [`state`](#state-capability)
 - [`soft-delete`](#soft-delete-capability)
 - [`hard-delete`](#hard-delete-capability)
 - [`datatype-failsafe`](#datatype-failsafe-capability)
@@ -149,9 +150,52 @@ Declares that the plugin can be run with the `--discover` CLI argument, which ge
 
 ### `state` capability
 
+#### Extractors
+
 Declares that the plugin is able to perform incremental processing using the `--state` CLI option.
 
 Note: This capability must be declared in order to use incremental data replication.
+
+#### Loaders
+
+Declares that the plugin can store [state](/guide/integration#incremental-replication-state) in the destination. Meltano can then use the loader [alongside the configured state backend](/concepts/state_backends#loader-alongside-the-configured-state-backend), or [as the configured state backend](/concepts/state_backends#loader-as-the-configured-state-backend).
+
+The loader must accept these CLI options:
+
+- `--state-namespace NAMESPACE`: where in the destination to store state, such as a schema
+- `--state-id STATE_ID`: store the state of the load under this state ID
+- `--read-state`: print all stored states as JSON
+- `--write-state PATH`: store the states from a JSON file
+
+Meltano passes the [`state_namespace` extra](/concepts/plugins#state-namespace-extra) as `--state-namespace` with each of the other options. The options that it uses depend on the [`state_mode` extra](/concepts/plugins#state-mode-extra) and the configured state backend:
+
+| | `--state-id` | `--read-state` | `--write-state` |
+| --- | --- | --- | --- |
+| `state_mode: write-only` | Yes | No | No |
+| `state_mode: read-write` | Yes | Yes | No |
+| `state_backend.uri: loader://<name>` | Yes | Yes | Yes |
+
+With `--state-id`, the loader must store the latest Singer state that it receives:
+
+- Without changes
+- Only if the state is not empty
+- After it writes the records that the state covers
+- Before it prints the state on stdout
+
+`--read-state` and `--write-state` use the same JSON format, `{"<state ID>": <Singer state>}`:
+
+- `--read-state` prints `{}` if there are no stored states
+- `--write-state` deletes the state of an ID if its value is `{}`
+
+With either of these two options, the loader:
+
+- Does not read from stdin or load data
+- Prints nothing else on stdout
+- Exits with a non-zero code on an error
+
+The two options cannot be combined.
+
+Pipelines with different state IDs can run at the same time, so storing one state must not affect the others.
 
 ### `about` capability
 

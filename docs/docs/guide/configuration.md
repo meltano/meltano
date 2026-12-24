@@ -499,6 +499,8 @@ Meltano currently knows these extras for these plugin types:
   - [`state`](/concepts/plugins#state-extra)
 - [Loaders](/concepts/plugins#loaders)
   - [`dialect`](/concepts/plugins#dialect-extra)
+  - [`state_mode`](/concepts/plugins#state-mode-extra)
+  - [`state_namespace`](/concepts/plugins#state-namespace-extra)
 - [Transforms](/concepts/plugins#transforms)
   - [`package_name`](/concepts/plugins#package-name-extra)
   - [`vars`](/concepts/plugins#vars-extra)

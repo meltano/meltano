@@ -45,6 +45,7 @@ if t.TYPE_CHECKING:
 
     from sqlalchemy.orm import Session
 
+    from meltano.core.elt_context import PluginContext
     from meltano.core.plugin_invoker import PluginInvoker
     from meltano.core.project import Project
 
@@ -295,22 +296,26 @@ class SingerTap(SingerPlugin):
             return
 
         # the `state.json` is stored in a state backend
-        if state := self.get_singer_state(
+        state = await self.get_singer_state(
             project=elt_context.project,
             session=elt_context.session,  # ty:ignore[invalid-argument-type]
             job_name=elt_context.job.job_name,
-        ):
+            loader=elt_context.loader,
+        )
+        elt_context.initial_state = state  # type: ignore[union-attr]  # ty:ignore[invalid-assignment]
+        if state:
             with state_path.open("w") as state_file:
                 json.dump(state, state_file, indent=2)
         else:
             logger.warning("No state was found, complete import.")
 
-    def get_singer_state(
+    async def get_singer_state(
         self,
         *,
         project: Project,
         session: Session,
         job_name: str,
+        loader: PluginContext | None,
     ) -> dict | None:
         """Get the state for the given job.
 
@@ -318,22 +323,27 @@ class SingerTap(SingerPlugin):
             project: the project
             session: the session
             job_name: the job name
+            loader: the loader of the pipeline
 
         Returns:
             the state for the given job
         """
-        with StateService(project=project, session=session) as state_service:
+        with StateService(
+            project=project,
+            session=session,
+            loader=loader,
+        ) as state_service:
             try:
-                state = state_service.get_state(job_name)
+                state = await state_service.get_state_async(job_name)
             except Exception as err:  # pragma: no cover
                 logger.error(  # noqa: TRY400
-                    err.args[0],
+                    str(err),
                     state_backend=state_service.state_store_manager.label,
                 )
                 msg = "Failed to retrieve state"
                 raise PluginExecutionError(msg) from err
 
-            return state.get(SINGER_STATE_KEY)
+            return state.get(SINGER_STATE_KEY, {})
 
     @hook("before_invoke")
     async def discover_catalog_hook(

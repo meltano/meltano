@@ -15,6 +15,12 @@ from meltano.core.db import project_engine
 from meltano.core.error import MeltanoError
 from meltano.core.state_store.base import MeltanoState, StateStoreManager
 from meltano.core.state_store.db import DBStateStoreManager
+from meltano.core.state_store.loader import (
+    LOADER,
+    STATE_MODE_READ_WRITE,
+    LoaderStateStoreManager,
+    is_state_backend,
+)
 
 if sys.version_info >= (3, 11):
     from enum import StrEnum
@@ -24,6 +30,7 @@ else:
 if t.TYPE_CHECKING:
     from sqlalchemy.orm import Session
 
+    from meltano.core.elt_context import PluginContext
     from meltano.core.project_settings_service import ProjectSettingsService
 
 if sys.version_info >= (3, 12):
@@ -33,9 +40,11 @@ else:
 
 __all__ = [
     "DBStateStoreManager",
+    "LoaderStateStoreManager",
     "MeltanoState",
     "StateBackend",
     "StateStoreManager",
+    "state_store_manager_for_loader",
     "state_store_manager_from_project_settings",
 ]
 
@@ -80,6 +89,7 @@ class StateBackend:
         """
         return [
             SYSTEMDB,
+            LOADER,
             *(ep.name for ep in cls.addon.installed),
         ]
 
@@ -122,13 +132,56 @@ def state_store_manager_from_project_settings(
             session=session or project_engine(settings_service.project)[1](),
         )
 
-    scheme = urlparse(state_backend_uri).scheme
+    parsed_uri = urlparse(state_backend_uri)
+    scheme = parsed_uri.scheme
+    if scheme == LOADER:
+        return LoaderStateStoreManager(
+            project=settings_service.project,
+            loader_name=parsed_uri.netloc,
+            session=session or project_engine(settings_service.project)[1](),
+        )
+
     manager_factory = StateBackend.get_manager_factory(scheme=scheme)
     return manager_factory(
         **_settings_to_manager_kwargs(
             settings=settings_service,
             namespace=SCHEME_TO_NAMESPACE.get(scheme, scheme),
         )
+    )
+
+
+def state_store_manager_for_loader(
+    settings_service: ProjectSettingsService,
+    loader: PluginContext,
+) -> StateStoreManager:
+    """Return the StateStoreManager that a pipeline into a loader reads state from.
+
+    A pipeline reads its state from its loader when the loader is the configured
+    backend, or when the `state_mode` extra of the loader is `read-write`. The
+    configured backend then still stores a copy of the state.
+
+    Args:
+        settings_service: the settings service to use
+        loader: the loader of the pipeline
+
+    Returns:
+        The relevant StateStoreManager instance.
+    """
+    configured = None
+    if not is_state_backend(settings_service.project, loader.name):
+        configured = state_store_manager_from_project_settings(
+            settings_service,
+            loader.session,
+        )
+        if loader.get_config("_state_mode") != STATE_MODE_READ_WRITE:
+            return configured
+
+    return LoaderStateStoreManager(
+        project=settings_service.project,
+        loader_name=loader.name,
+        session=loader.session,
+        configured=configured,
+        settings_service=loader.settings_service,
     )
 
 

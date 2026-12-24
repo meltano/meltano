@@ -769,6 +769,8 @@ To learn which loaders are [discoverable](#discoverable-plugins) and supported o
 Loaders support the following [extras](/guide/configuration#plugin-extras):
 
 - [`dialect`](#dialect-extra)
+- [`state_mode`](#state-mode-extra)
+- [`state_namespace`](#state-namespace-extra)
 
 #### `dialect` extra
 
@@ -815,6 +817,113 @@ export <LOADER>__DIALECT=<dialect>
 
 # For example:
 export TARGET_EXAMPLE_DB__DIALECT=example-db
+```
+
+  </TabItem>
+</Tabs>
+
+#### <a name="state-mode-extra"></a>`state_mode` extra
+
+- Setting: `_state_mode`
+- [Environment variable](/guide/configuration#configuring-settings): `<LOADER>__STATE_MODE`, e.g. `TARGET_POSTGRES__STATE_MODE`
+- Options: `off`, `write-only`, `read-write`
+- Default: `off`
+
+A loader's `state_mode` [extra](/guide/configuration#plugin-extras) sets whether the loader stores the state of the pipelines that load into it, in addition to the configured [state backend](/concepts/state_backends). The loader must declare the [`state` capability](/reference/plugin-definition-syntax#state-capability).
+
+- `off`: the loader does not store state
+- `write-only`: the loader stores state, but Meltano reads state from the configured state backend
+- `read-write`: the loader stores state, and Meltano reads state from the loader
+
+:::info
+
+A loader that is the configured state backend stores state regardless of the `state_mode` set.
+
+:::
+
+Before you use `read-write` for pipelines that already have state, [migrate the state to the loader](/concepts/state_backends#migrating-to-a-state-capable-loader).
+
+##### How to use
+
+Manage this extra:
+
+<Tabs className="meltano-tabs" queryString="meltano-tabs">
+  <TabItem className="meltano-tab-content" value="meltano.yml" label="meltano.yml" default>
+
+```yaml
+loaders:
+- name: target-postgres
+  state_mode: read-write
+```
+
+  </TabItem>
+  <TabItem className="meltano-tab-content" value="terminal" label="terminal">
+
+```bash
+meltano config set <loader> _state_mode <value>
+
+# For example:
+meltano config set target-postgres _state_mode read-write
+```
+
+  </TabItem>
+  <TabItem className="meltano-tab-content" value="env" label="env">
+
+```bash
+export <LOADER>__STATE_MODE=<value>
+
+# For example:
+export TARGET_POSTGRES__STATE_MODE=read-write
+```
+
+  </TabItem>
+</Tabs>
+
+#### <a name="state-namespace-extra"></a>`state_namespace` extra
+
+- Setting: `_state_namespace`
+- [Environment variable](/guide/configuration#configuring-settings): `<LOADER>__STATE_NAMESPACE`, e.g. `TARGET_POSTGRES__STATE_NAMESPACE`
+- Default: `meltano`
+
+A loader's `state_namespace` [extra](/guide/configuration#plugin-extras) sets where in the destination the loader stores state, such as a schema. The loader must declare the [`state` capability](/reference/plugin-definition-syntax#state-capability).
+
+:::info
+
+By default, Meltano projects that load into the same destination using a state-capable loader share the `meltano` state namespace. If you are working with multiple projects, we recommend giving each one its own distinct namespace.
+
+:::
+
+##### How to use
+
+Manage this extra:
+
+<Tabs className="meltano-tabs" queryString="meltano-tabs">
+  <TabItem className="meltano-tab-content" value="meltano.yml" label="meltano.yml" default>
+
+```yaml
+loaders:
+- name: target-postgres
+  state_namespace: meltano_analytics
+```
+
+  </TabItem>
+  <TabItem className="meltano-tab-content" value="terminal" label="terminal">
+
+```bash
+meltano config set <loader> _state_namespace <value>
+
+# For example:
+meltano config set target-postgres _state_namespace meltano_analytics
+```
+
+  </TabItem>
+  <TabItem className="meltano-tab-content" value="env" label="env">
+
+```bash
+export <LOADER>__STATE_NAMESPACE=<value>
+
+# For example:
+export TARGET_POSTGRES__STATE_NAMESPACE=meltano_analytics
 ```
 
   </TabItem>

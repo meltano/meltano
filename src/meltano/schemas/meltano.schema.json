@@ -700,6 +700,7 @@
                     "stream-maps",
                     "activate-version",
                     "batch",
+                    "state",
                     "soft-delete",
                     "hard-delete",
                     "datatype-failsafe",
@@ -713,6 +714,21 @@
               "dialect": {
                 "type": "string",
                 "description": "The name of the dialect of the target database, so that transformers in the same pipeline can determine the type of database to connect to."
+              },
+              "state_mode": {
+                "type": "string",
+                "enum": [
+                  "off",
+                  "write-only",
+                  "read-write"
+                ],
+                "default": "off",
+                "description": "Whether the loader stores the state of the pipelines that load into it, in addition to the configured state backend. With `write-only`, Meltano reads state from the configured state backend. With `read-write`, Meltano reads state from the loader. The loader must declare the `state` capability."
+              },
+              "state_namespace": {
+                "type": "string",
+                "default": "meltano",
+                "description": "Where in the destination the loader stores state, such as a schema. The loader must declare the `state` capability."
               }
             }
           }

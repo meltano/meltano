@@ -8,7 +8,7 @@ sidebar_position: 3
 Meltano is capable of running pipelines that load data incrementally.
 In order for these pipelines to run efficiently and properly without losing historical data or loading duplicate records, Meltano needs to keep track of the state of a pipeline as part of each run.
 This state can be stored in Meltano's backend system database, but
-for Meltano projects running in ephemeral environments or in circumstances where administering a dedicated backend database is undesirable, Meltano also supports persisting state in remote state backends backed by cloud storage services.
+for Meltano projects running in ephemeral environments or in circumstances where administering a dedicated backend database is undesirable, Meltano also supports persisting state in remote state backends backed by cloud storage services, or in the destination of a state-capable loader.
 
 ## Supported Backends
 
@@ -17,6 +17,7 @@ for Meltano projects running in ephemeral environments or in circumstances where
 - [Amazon AWS S3](#aws-s3) (and S3-compatible providers)
 - [Azure Blob Storage](#azure-blob-storage)
 - [Google Cloud Storage](#google-cloud-storage)
+- [State-capable loaders](#state-capable-loaders)
 - [Snowflake (External)](#snowflake-external)
 
 ### Beyond Basic Storage
@@ -219,6 +220,74 @@ The legacy `state_backend.gcs.application_credentials` setting is still supporte
 
 If credentials are not provided via any of the above settings, Meltano will use the value of the `GOOGLE_APPLICATION_CREDENTIALS` environment variable, if it is set.
 
+### State-capable loaders
+
+A loader that declares the [`state` capability](/reference/plugin-definition-syntax#state-capability) can store state in its own destination, such as a table in a data warehouse. You do not need an extra package or connection settings, because Meltano uses the existing configuration of the loader.
+
+The [`state_namespace` extra](/concepts/plugins#state-namespace-extra) sets where in the destination the loader stores state. For example, a SQL loader stores state in a table in the `meltano` schema by default.
+
+You can use a state-capable loader in two ways:
+
+- [Alongside the configured state backend](#loader-alongside-the-configured-state-backend), to store the state of the pipelines that load into it
+- [As the configured state backend](#loader-as-the-configured-state-backend), to store the state of all pipelines in the project
+
+#### Loader alongside the configured state backend
+
+The configured state backend is the one that the [`state_backend.uri`](/reference/settings#state_backenduri) setting names, which is the [system database](#default-system-database) by default. The [`state_mode` extra](/concepts/plugins#state-mode-extra) sets whether a loader also stores the state of the pipelines that load into it, and where Meltano reads that state from:
+
+| `state_mode` | Loader also stores state | Meltano reads state from |
+| --- | --- | --- |
+| `off` (default) | No | Configured state backend |
+| `write-only` | Yes | Configured state backend |
+| `read-write` | Yes | Loader |
+
+Meltano stores the state of each run in the configured state backend, regardless of the `state_mode` set.
+
+Before you use `read-write` for pipelines that already have state, [migrate the state to the loader](#migrating-to-a-state-capable-loader).
+
+With `read-write`, a run fails if the configured state backend has state for the pipeline but the loader does not. This prevents an unexpected full load, for example after the destination is replaced or `state_namespace` changes. You can choose how to continue:
+
+- To load all data again, run with `--full-refresh --state-strategy overwrite`
+- To continue from the state in the configured state backend, run once with `state_mode` set to `write-only`
+
+:::info
+
+[`meltano state`](/reference/command-line-interface#state) commands use the configured state backend. With `read-write`, a change that you make with these commands does not affect the next run, because Meltano reads state from the loader.
+
+:::
+
+To change the state in both places, run the command again with the loader as the state backend:
+
+```bash
+meltano state set dev:tap-github-to-target-postgres --input-file state.json
+MELTANO_STATE_BACKEND_URI=loader://target-postgres meltano state set dev:tap-github-to-target-postgres --input-file state.json
+```
+
+#### Loader as the configured state backend
+
+To store the state of all pipelines in one loader, set the `state_backend.uri` setting to `loader://<loader name>`:
+
+```bash
+meltano config set meltano state_backend.uri loader://target-snowflake
+```
+
+`meltano state` commands then use the state in that loader.
+
+:::info
+
+A loader that is the configured state backend stores state regardless of the `state_mode` set. When a pipeline loads into that loader, the state is stored only once.
+
+:::
+
+`meltano state` commands run the loader outside of a pipeline context, which can affect the configuration of the loader:
+
+- [Pipeline environment variables](/guide/integration#pipeline-environment-variables) are not set, so set the ones that the configuration uses, for example `MELTANO_EXTRACTOR_NAMESPACE=tap_github meltano state list`
+- The [default environment](/concepts/environments#default-environments) is not used, so pass the environment if the configuration depends on it and the command has no [`meltano run`](/reference/command-line-interface#run) state ID, for example `meltano --environment=dev state list`
+
+If each environment has its own destination, use [`meltano state get` and `meltano state set`](#migrating-state) to copy state between environments. `meltano state copy`, `meltano state move` and `meltano state merge --from-state-id` use the loader configuration of one environment for both state IDs.
+
+This backend does not use [state locks](#locking), because a state-capable loader replaces the whole state of a pipeline each time it stores state. Meltano refuses to start a pipeline while another run of the same pipeline with the same system database is in progress, unless you use `--force`.
+
 ### Snowflake (External)
 
 Snowflake state backend support is available as a separate package: [`meltano-state-backend-snowflake`](https://github.com/meltano/meltano-state-backend-snowflake).
@@ -272,6 +341,8 @@ You can do this via two [`state_backend` settings](/reference/settings#state-bac
 
 - `state_backend.lock_timeout_seconds`
 - `state_backend.lock_retry_seconds`
+
+[State-capable loaders](#state-capable-loaders) do not use this mechanism, so these settings do not apply to them.
 
 When Meltano tries to read or write state for a given `state_id`, it will try to acquire a lock on the state data for that `state_id`.
 For example, using the local filesystem state backend with `state_backend.uri` set to `file:///${MELTANO_SYS_DIR_ROOT}/state`, it will check to see if a file exists at the path `file:///${MELTANO_SYS_DIR_ROOT}/state/<state_id>/lock`.
@@ -349,3 +420,24 @@ Now loop through the state json files and set state in S3 for each one:
 ```shell
 for state_file in *-state.json; do meltano state set --force ${state_file%-state.json} --input-file $state_file; done
 ```
+
+### Migrating to a state-capable loader
+
+To use a [loader as the configured state backend](#loader-as-the-configured-state-backend), copy the state with `meltano state get` and `meltano state set`, as in the example above.
+
+To use a [loader alongside the configured state backend](#loader-alongside-the-configured-state-backend) with `read-write`, you do not need to copy state:
+
+1. Set `state_mode` to `write-only`:
+
+   ```bash
+   meltano config set target-postgres _state_mode write-only
+   ```
+
+2. Run each pipeline that loads into the loader once, so that the loader stores the current state
+3. Set `state_mode` to `read-write`:
+
+   ```bash
+   meltano config set target-postgres _state_mode read-write
+   ```
+
+To go back, set `state_mode` to `write-only` or `off`. The configured state backend already has the current state. To use `read-write` again after `off`, repeat these steps, because the state in the loader is then out of date.

@@ -17,6 +17,7 @@ from meltano.core.elt_context import PluginContext
 from meltano.core.job import Job, JobFinder
 from meltano.core.job.stale_job_failer import fail_stale_jobs
 from meltano.core.logging import JobLoggingService, OutputLogger
+from meltano.core.logging.utils import TransformedStreamWriter
 from meltano.core.plugin import PluginType
 from meltano.core.plugin.settings_service import PluginSettingsService
 from meltano.core.plugin_invoker import invoker_factory
@@ -109,6 +110,7 @@ class ELBContext(ELContextProtocol):
         self.catalog = None
 
         self.base_output_logger = base_output_logger
+        self.loader: PluginContext | None = None
 
 
 class ELBContextBuilder:
@@ -369,6 +371,7 @@ class ExtractLoadBlocks(BlockSet[SingerBlock]):
                 self.tail,
             )
             self.context.job = Job(job_name=state_id)
+            self.context.loader = self.blocks[-1].context
             if self.context.run_id:
                 self.context.job.run_id = self.context.run_id
 
@@ -677,9 +680,11 @@ class ExtractLoadBlocks(BlockSet[SingerBlock]):
             )
             if block.consumer and block.stdin is not None:
                 if idx != 0 and self.blocks[idx - 1].producer:
-                    self.blocks[idx - 1].stdout_link(
-                        block.stdin,
-                    )  # link previous blocks stdout with current blocks stdin
+                    stdin = block.stdin
+                    if transformer := block.invoker.stdin_transformer:
+                        stdin = TransformedStreamWriter(stdin, transformer)
+                    # link previous blocks stdout with current blocks stdin
+                    self.blocks[idx - 1].stdout_link(stdin)
                 else:
                     raise BlockSetValidationError(  # noqa: TRY003
                         "run step requires input but has no upstream",  # noqa: EM101
@@ -719,6 +724,8 @@ class ELBExecutionManager:
             self._consumer_code,
             self._intermediate_codes,
         )
+        # Raise an error of the output handler, such as a failed state write.
+        self.elb.tail.proxy_stdout().result()
 
     async def _complete_upstream(self) -> None:
         """Wait for the upstream blocks to complete."""
@@ -833,6 +840,9 @@ class ELBExecutionManager:
             )
 
         await asyncio.wait([current_head.proxy_stdout(), current_head.proxy_stderr()])
+        # `asyncio.wait` does not raise the error of an output handler. Raise it before
+        # the next block gets the end of its input and commits an incomplete load.
+        current_head.proxy_stdout().result()
         # Close next inline stdin so downstream can cascade and complete naturally
         await next_head.close_stdin()
 
