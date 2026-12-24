@@ -1,6 +1,8 @@
 from __future__ import annotations
 
 import asyncio
+import asyncio.subprocess
+import sys
 
 import pytest
 
@@ -31,3 +33,20 @@ async def test_capture_subprocess_output() -> None:
 
     await capture_subprocess_output(reader, LineWriter())
     assert output_lines == ["LINE\n", "LINE 2\n", "�\n"]
+
+
+@pytest.mark.asyncio
+async def test_capture_subprocess_output_to_stdin() -> None:
+    process = await asyncio.create_subprocess_exec(
+        sys.executable,
+        "-c",
+        "import sys; print(sys.stdin.read(), end='')",
+        stdin=asyncio.subprocess.PIPE,
+        stdout=asyncio.subprocess.PIPE,
+    )
+    reader = AsyncReader([b"LINE\n", b"LINE 2\n"])
+
+    await capture_subprocess_output(reader, process.stdin)
+    process.stdin.close()
+    stdout, _ = await process.communicate()
+    assert stdout.splitlines() == [b"LINE", b"LINE 2"]
