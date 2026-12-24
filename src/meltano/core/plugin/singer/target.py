@@ -308,7 +308,7 @@ class SingerTarget(SingerPlugin):
             ) as state_service:
                 stored = await state_service.get_state_async(state_id)
             state = stored.get(SINGER_STATE_KEY, {})
-        plugin_invoker.stdin_transform = StateMessageMerger(state)
+        plugin_invoker.stdin_transformer = StateMessageMerger(state)
 
     def setup_bookmark_writer(self, plugin_invoker: PluginInvoker) -> None:
         """Configure the bookmark writer.

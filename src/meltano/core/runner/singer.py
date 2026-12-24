@@ -80,8 +80,8 @@ class SingerRunner(Runner):  # noqa: D101
 
         # Process tap output
         target_stdin = p_target.stdin
-        if transform := target.stdin_transform:
-            target_stdin = TransformedStreamWriter(target_stdin, transform)
+        if transformer := target.stdin_transformer:
+            target_stdin = TransformedStreamWriter(target_stdin, transformer)
         tap_outputs = [target_stdin]
         if extractor_out:
             tap_outputs.insert(0, extractor_out)

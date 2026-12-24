@@ -681,8 +681,8 @@ class ExtractLoadBlocks(BlockSet[SingerBlock]):
             if block.consumer and block.stdin is not None:
                 if idx != 0 and self.blocks[idx - 1].producer:
                     stdin = block.stdin
-                    if transform := block.invoker.stdin_transform:
-                        stdin = TransformedStreamWriter(stdin, transform)
+                    if transformer := block.invoker.stdin_transformer:
+                        stdin = TransformedStreamWriter(stdin, transformer)
                     # link previous blocks stdout with current blocks stdin
                     self.blocks[idx - 1].stdout_link(stdin)
                 else:
