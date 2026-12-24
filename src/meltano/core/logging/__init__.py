@@ -2,6 +2,8 @@
 
 from __future__ import annotations
 
+from meltano.core.utils.subprocess_io import capture_subprocess_output
+
 from .formatters import (
     console_log_formatter,
     json_formatter,
@@ -18,7 +20,6 @@ from .utils import (
     DEFAULT_LEVEL,
     LEVELS,
     LogFormat,
-    capture_subprocess_output,
     capture_warnings,
     setup_logging,
 )

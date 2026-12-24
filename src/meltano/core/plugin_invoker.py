@@ -42,11 +42,11 @@ if t.TYPE_CHECKING:
 
     from meltano.core.block.extract_load import ELBContext
     from meltano.core.elt_context import ELTContext, PluginContext
-    from meltano.core.logging.utils import SubprocessOutputWriter
     from meltano.core.plugin import PluginRef
     from meltano.core.plugin.command import Command
     from meltano.core.plugin.project_plugin import ProjectPlugin
     from meltano.core.project import Project
+    from meltano.core.utils.subprocess_io import SubprocessOutputWriter
 
     if sys.version_info >= (3, 13):
         from collections.abc import AsyncGenerator
@@ -605,7 +605,7 @@ class PluginInvoker:
             src: stdio source you'd like to subscribe, likely either 'stdout'
                 or 'stderr'
             handler: A `StreamWriter` or object matching the
-                `utils.SubprocessOutputWriter` protocol
+                `subprocess_io.SubprocessOutputWriter` protocol
         """
         if self.output_handlers:
             self.output_handlers[src].append(handler)

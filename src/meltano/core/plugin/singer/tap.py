@@ -17,12 +17,12 @@ from itertools import takewhile
 import structlog
 
 from meltano.core.behavior.hookable import hook
-from meltano.core.logging import capture_subprocess_output
 from meltano.core.logging.output_logger import OutputLogger
 from meltano.core.plugin.error import PluginExecutionError, PluginLacksCapabilityError
 from meltano.core.setting_definition import SettingDefinition, SettingKind, json_dumps
 from meltano.core.state_service import SINGER_STATE_KEY, StateService
 from meltano.core.utils import file_has_data, flatten
+from meltano.core.utils.subprocess_io import capture_subprocess_output
 
 from . import PluginType, SingerPlugin
 from .catalog import (

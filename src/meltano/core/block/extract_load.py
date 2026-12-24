@@ -17,12 +17,12 @@ from meltano.core.elt_context import PluginContext
 from meltano.core.job import Job, JobFinder
 from meltano.core.job.stale_job_failer import fail_stale_jobs
 from meltano.core.logging import JobLoggingService, OutputLogger
-from meltano.core.logging.utils import TransformedStreamWriter
 from meltano.core.plugin import PluginType
 from meltano.core.plugin.settings_service import PluginSettingsService
 from meltano.core.plugin_invoker import invoker_factory
 from meltano.core.runner import RunnerError
 from meltano.core.state_service import StateService
+from meltano.core.utils.subprocess_io import TransformedStreamWriter
 
 from .blockset import BlockSet, BlockSetValidationError
 from .future_utils import first_failed_future, handle_producer_line_length_limit_error

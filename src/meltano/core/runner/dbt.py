@@ -5,8 +5,8 @@ import asyncio.subprocess
 import sys
 import typing as t
 
-from meltano.core.logging import capture_subprocess_output
 from meltano.core.plugin import PluginType
+from meltano.core.utils.subprocess_io import capture_subprocess_output
 
 from . import Runner, RunnerError
 
