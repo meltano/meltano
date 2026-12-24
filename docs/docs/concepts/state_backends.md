@@ -8,7 +8,7 @@ sidebar_position: 3
 Meltano is capable of running pipelines that load data incrementally.
 In order for these pipelines to run efficiently and properly without losing historical data or loading duplicate records, Meltano needs to keep track of the state of a pipeline as part of each run.
 This state can be stored in Meltano's backend system database, but
-for Meltano projects running in ephemeral environments or in circumstances where administering a dedicated backend database is undesirable, Meltano also supports persisting state in remote state backends backed by cloud storage services.
+for Meltano projects running in ephemeral environments or in circumstances where administering a dedicated backend database is undesirable, Meltano also supports persisting state in remote state backends backed by cloud storage services, or in the destination of a [state-capable loader](#state-capable-loaders).
 
 ## Supported Backends
 
