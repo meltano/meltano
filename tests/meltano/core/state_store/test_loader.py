@@ -112,9 +112,9 @@ class StubProcess:
 
 
 class StubPlugins:
-    """`tap-stub` and a `target-stub` loader that keeps its states in `store`.
+    """`tap-stub` and a `target-stub` loader that stores its state in `store`.
 
-    The loader follows the contract of the `state` capability. It keeps the states
+    The loader follows the contract of the `state` capability. It stores the state
     of each namespace in `namespaces`, where `store` is the `meltano` namespace.
     With `tap_state`, the extractor emits that state in place of the state it gets.
     With `hang`, its `--read-state` process, in `hung`, runs until Meltano stops it.

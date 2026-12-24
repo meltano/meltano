@@ -723,12 +723,12 @@
                   "read-write"
                 ],
                 "default": "off",
-                "description": "What a loader that declares the `state` capability does with the state of its own pipelines, in addition to the configured state backend. `write-only` also writes the state to the loader, and `read-write` also reads it from the loader."
+                "description": "What a loader that declares the `state` capability does with the state of the pipelines that load into it, in addition to the configured state backend. `write-only` also stores the state in the loader, and `read-write` also reads it from the loader."
               },
               "state_namespace": {
                 "type": "string",
                 "default": "meltano",
-                "description": "The place in the destination where a loader that declares the `state` capability keeps states, such as a schema."
+                "description": "Where in the destination a loader that declares the `state` capability stores state, such as a schema."
               }
             }
           }

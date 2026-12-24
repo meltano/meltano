@@ -1,4 +1,4 @@
-"""State backend that keeps state in the destination of a loader."""
+"""State backend that stores state in the destination of a loader."""
 
 from __future__ import annotations
 
@@ -78,7 +78,7 @@ class LoaderStateStoreManager(StateStoreManager):
     """State backend that reads and writes state through a loader.
 
     The loader must declare the `state` capability. It stores the plain Singer
-    state of each state ID, so this backend keeps no partial state.
+    state of each state ID, so this backend stores no partial state.
     """
 
     def __init__(
@@ -96,7 +96,7 @@ class LoaderStateStoreManager(StateStoreManager):
             project: The project that holds the loader.
             loader_name: The name of the loader that stores the state.
             session: The system database session, to read the loader settings.
-            configured: The configured backend, which keeps a copy of each state.
+            configured: The configured backend, which stores a copy of each state.
                 A read fails for a state that only this backend has.
             settings_service: The loader settings of the pipeline, if the state is
                 that of a run.

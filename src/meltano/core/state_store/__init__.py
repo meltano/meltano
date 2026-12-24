@@ -158,7 +158,7 @@ def state_store_manager_for_loader(
 
     A pipeline reads its state from its loader when the loader is the configured
     backend, or when the `state_mode` extra of the loader is `read-write`. The
-    configured backend then still keeps a copy of the state.
+    configured backend then still stores a copy of the state.
 
     Args:
         settings_service: the settings service to use

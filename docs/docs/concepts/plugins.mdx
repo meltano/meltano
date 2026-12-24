@@ -829,16 +829,20 @@ export TARGET_EXAMPLE_DB__DIALECT=example-db
 - Options: `off`, `write-only`, `read-write`
 - Default: `off`
 
-A loader's `state_mode` [extra](/guide/configuration#plugin-extras) sets what a loader that declares the [`state` capability](/reference/plugin-definition-syntax#state-capability) does with the state of its own pipelines, in addition to the configured state backend:
+A loader's `state_mode` [extra](/guide/configuration#plugin-extras) sets what a loader that declares the [`state` capability](/reference/plugin-definition-syntax#state-capability) does with the state of the pipelines that load into it, in addition to the configured state backend:
 
-- `off`: nothing.
-- `write-only`: the loader also writes the state, but runs read it from the configured state backend.
-- `read-write`: the loader also writes the state, and runs read it from the loader.
+- `off`: nothing
+- `write-only`: the loader also stores the state, but runs read it from the configured state backend
+- `read-write`: the loader also stores the state, and runs read it from the loader
 
-A loader that is the [configured state backend](/concepts/state_backends#loader) keeps the state of its pipelines with all three values.
+:::info
+
+A loader that is the [configured state backend](/concepts/state_backends#loader) stores the state of the pipelines that load into it with all three values.
 To stop that, change the [`state_backend.uri`](/reference/settings#state_backenduri) setting.
 
-Refer to [State of the loader pipelines](/concepts/state_backends#state-of-the-loader-pipelines) for how to move the state of a loader to its destination.
+:::
+
+Refer to [Loader alongside the configured state backend](/concepts/state_backends#loader-alongside-the-configured-state-backend) for how to start storing state in the destination of a loader.
 
 ##### How to use
 
@@ -882,10 +886,15 @@ export TARGET_POSTGRES__STATE_MODE=read-write
 - [Environment variable](/guide/configuration#configuring-settings): `<LOADER>__STATE_NAMESPACE`, e.g. `TARGET_POSTGRES__STATE_NAMESPACE`
 - Default: `meltano`
 
-A loader's `state_namespace` [extra](/guide/configuration#plugin-extras) sets the place in the destination where a loader that declares the [`state` capability](/reference/plugin-definition-syntax#state-capability) keeps states, such as a schema.
+A loader's `state_namespace` [extra](/guide/configuration#plugin-extras) sets where in the destination a loader that declares the [`state` capability](/reference/plugin-definition-syntax#state-capability) stores state, such as a schema.
 Meltano passes it to the loader as `--state-namespace`.
 
-Projects that load into the same database share the states in a namespace, so give each of these projects its own namespace.
+:::info
+
+Projects that load into the same database share the state in a namespace, so give each of these projects its own namespace.
+
+:::
+
 SQLite cannot create a schema, so set the extra to `main` for a SQLite loader.
 
 ##### How to use
