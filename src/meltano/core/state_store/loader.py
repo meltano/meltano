@@ -65,13 +65,13 @@ def is_state_backend(project: Project, loader_name: str) -> bool:
 
 def _singer_state(state: MeltanoState) -> dict[str, t.Any]:
     merged = json.loads(state.json_merged())
-    if SINGER_STATE_KEY not in merged:
+    if merged and SINGER_STATE_KEY not in merged:
         msg = f"State for '{state.state_id}' has no '{SINGER_STATE_KEY}' key"
         raise LoaderStateError(
             msg,
             instruction="A loader state backend stores only Singer state",
         )
-    return merged[SINGER_STATE_KEY]
+    return merged.get(SINGER_STATE_KEY, {})
 
 
 class LoaderStateStoreManager(StateStoreManager):
@@ -141,7 +141,11 @@ class LoaderStateStoreManager(StateStoreManager):
                 completed_state={SINGER_STATE_KEY: state},
                 partial_state={},
             )
-        if self.configured and self.configured.get(state_id):
+        if (
+            self.configured
+            and (configured_state := self.configured.get(state_id))
+            and _singer_state(configured_state)
+        ):
             msg = (
                 f"Loader '{self.loader.name}' has no state for '{state_id}', but "
                 f"the configured state backend ({self.configured.label}) has"

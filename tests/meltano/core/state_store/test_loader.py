@@ -267,6 +267,7 @@ class TestLoaderStateStoreManager:
                 _state("dev:tap-a-to-target", {"a": {}}),
                 _state("dev:tap-b-to-target", {"b": {}}),
                 _state("prod:tap-a-to-target", {"a": {}}),
+                MeltanoState("empty", partial_state={}, completed_state={}),
             ],
         )
 
@@ -494,26 +495,29 @@ class TestLoaderStateWithConfiguredBackend:
         assert stubs.hung
         assert stubs.hung.done.is_set()
 
-    def test_overwrite_without_loader_state(
+    @pytest.mark.parametrize(
+        ("configured_state", "args"),
+        (
+            pytest.param({}, [], id="empty-configured-state"),
+            pytest.param(
+                {"bookmarks": {"orders": {"id": 7}}},
+                ["--full-refresh", "--state-strategy", "overwrite"],
+                id="overwrite",
+            ),
+        ),
+    )
+    def test_run_without_loader_state(
         self,
         cli_runner: MeltanoCliRunner,
         monkeypatch: pytest.MonkeyPatch,
         stubs: StubPlugins,
+        configured_state: dict,
+        args: list[str],
     ) -> None:
         monkeypatch.setenv("TARGET_STUB__STATE_MODE", "read-write")
-        _set_configured_state(cli_runner, {"bookmarks": {"orders": {"id": 7}}})
+        _set_configured_state(cli_runner, configured_state)
 
-        result = cli_runner.invoke(
-            cli,
-            [
-                "run",
-                "--full-refresh",
-                "--state-strategy",
-                "overwrite",
-                "tap-stub",
-                "target-stub",
-            ],
-        )
+        result = cli_runner.invoke(cli, ["run", *args, "tap-stub", "target-stub"])
         assert result.exit_code == 0, result.output
 
         assert stubs.store == {STATE_ID: TAP_STATE}
