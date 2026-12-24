@@ -243,12 +243,18 @@ The configured state backend is the one that the [`state_backend.uri`](/referenc
 
 Meltano stores the state of each run in the configured state backend, regardless of the `state_mode` set.
 
-Before you use `read-write` for pipelines that already have state, [migrate the state to the loader](#migrating-to-a-state-capable-loader).
+:::info
 
-With `read-write`, a run fails if the configured state backend has state for the pipeline but the loader does not. This prevents an unexpected full load, for example after the destination is replaced or `state_namespace` changes. Meltano does not use the state in the configured state backend instead, because the destination may no longer hold the data that this state covers. You can choose how to continue:
+With `read-write`, Meltano reads state only from the loader, and does not fall back to the configured state backend. If only the configured state backend has state for a pipeline, the run fails.
+
+:::
+
+This can happen after the destination is replaced or `state_namespace` changes. Meltano cannot tell whether the destination still holds the data that the state covers, so you choose how to continue:
 
 - To load all data again, run with `--full-refresh --state-strategy overwrite`
 - To continue from the state in the configured state backend, run once with `state_mode` set to `write-only`
+
+Before you use `read-write` for pipelines that already have state, [migrate the state to the loader](#migrating-to-a-state-capable-loader).
 
 :::info
 
