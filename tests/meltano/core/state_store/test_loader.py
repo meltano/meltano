@@ -475,6 +475,24 @@ class TestLoaderStateWithConfiguredBackend:
         assert "--full-refresh --state-strategy overwrite" in result.output
         assert stubs.store == {}
 
+    def test_run_fails_without_state_namespace(
+        self,
+        cli_runner: MeltanoCliRunner,
+        monkeypatch: pytest.MonkeyPatch,
+        project_function: Project,
+        target_stub: ProjectPlugin,
+        stubs: StubPlugins,
+    ) -> None:
+        monkeypatch.setenv("TARGET_STUB__STATE_MODE", "write-only")
+        target_stub.extras["state_namespace"] = "$NOT_SET"
+        project_function.plugins.update_plugin(target_stub)
+
+        result = cli_runner.invoke(cli, ["run", "tap-stub", "target-stub"])
+        assert result.exit_code == 1
+
+        assert "Loader 'target-stub' has no state namespace" in result.output
+        assert stubs.namespaces == {"meltano": {}}
+
     @pytest.mark.parametrize("args", ([], ["--full-refresh"]))
     def test_timeout_stops_loader_read(
         self,
@@ -639,15 +657,35 @@ class TestLoaderStateWithConfiguredBackend:
 
 
 @pytest.mark.usefixtures("tap_stub")
-def test_state_mode_without_state_capability(
+@pytest.mark.parametrize(
+    "backend",
+    (
+        pytest.param("systemdb", id="systemdb"),
+        pytest.param("loader://target-stub", id="backend-loader"),
+    ),
+)
+def test_run_without_state_capability(
     cli_runner: MeltanoCliRunner,
     monkeypatch: pytest.MonkeyPatch,
     project_function: Project,
+    backend: str,
 ) -> None:
     _add_plugin(project_function, PluginType.LOADERS, "target-stub", [])
+    project_function.settings.set(["state_backend", "uri"], backend)
     monkeypatch.setenv("TARGET_STUB__STATE_MODE", "write-only")
 
-    result = cli_runner.invoke(cli, ["run", "tap-stub", "target-stub"])
+    # This run reads no state, so only the write can find the problem.
+    result = cli_runner.invoke(
+        cli,
+        [
+            "run",
+            "--full-refresh",
+            "--state-strategy",
+            "overwrite",
+            "tap-stub",
+            "target-stub",
+        ],
+    )
     assert result.exit_code == 1
     assert "Loader 'target-stub' cannot store state" in result.output
 

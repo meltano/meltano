@@ -30,6 +30,7 @@ if t.TYPE_CHECKING:
     from sqlalchemy.orm import Session
 
     from meltano.core.plugin.settings_service import PluginSettingsService
+    from meltano.core.plugin_invoker import PluginInvoker
     from meltano.core.project import Project
 
     if sys.version_info >= (3, 13):
@@ -72,6 +73,31 @@ def _singer_state(state: MeltanoState) -> dict[str, t.Any]:
             instruction="A loader state backend stores only Singer state",
         )
     return merged.get(SINGER_STATE_KEY, {})
+
+
+def state_namespace(invoker: PluginInvoker) -> str:
+    """Get where in the destination a loader stores state.
+
+    Args:
+        invoker: The prepared invoker of the loader.
+
+    Returns:
+        The value of the `state_namespace` extra.
+
+    Raises:
+        LoaderStateError: If the extra has no value.
+    """
+    if namespace := invoker.plugin_config_extras["_state_namespace"]:
+        return namespace
+
+    msg = f"Loader '{invoker.plugin.name}' has no state namespace"
+    raise LoaderStateError(
+        msg,
+        instruction=(
+            "Set the `state_namespace` extra of the loader, and check that each "
+            "environment variable in its value is set"
+        ),
+    )
 
 
 class LoaderStateStoreManager(StateStoreManager):
@@ -244,7 +270,7 @@ class LoaderStateStoreManager(StateStoreManager):
                 process = await invoker.invoke_async(
                     *args,
                     "--state-namespace",
-                    invoker.plugin_config_extras["_state_namespace"],
+                    state_namespace(invoker),
                     stdin=asyncio.subprocess.DEVNULL,
                     stdout=asyncio.subprocess.PIPE,
                     stderr=asyncio.subprocess.PIPE,

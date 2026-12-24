@@ -23,6 +23,7 @@ from meltano.core.state_store.loader import (
     STATE_MODE_WRITE_ONLY,
     LoaderStateError,
     is_state_backend,
+    state_namespace,
 )
 from meltano.core.utils import merge
 
@@ -200,7 +201,7 @@ class SingerTarget(SingerPlugin):
                 "--state-id",
                 state_id,
                 "--state-namespace",
-                plugin_invoker.plugin_config_extras["_state_namespace"],
+                state_namespace(plugin_invoker),
             ]
         return args
 
@@ -217,17 +218,18 @@ class SingerTarget(SingerPlugin):
             The state ID of the pipeline, or None if the target does not store it.
 
         Raises:
-            LoaderStateError: If the extra is set on a target that does not declare
+            LoaderStateError: If the target must store the state, but does not declare
                 the `state` capability.
         """
         elt_context = plugin_invoker.context
         if not elt_context or not elt_context.job:
             return None
 
-        if is_state_backend(plugin_invoker.project, plugin_invoker.plugin.name):
-            return elt_context.job.job_name
-
-        if plugin_invoker.plugin_config_extras["_state_mode"] == STATE_MODE_OFF:
+        is_backend = is_state_backend(
+            plugin_invoker.project, plugin_invoker.plugin.name
+        )
+        state_mode = plugin_invoker.plugin_config_extras["_state_mode"]
+        if state_mode == STATE_MODE_OFF and not is_backend:
             return None
 
         if "state" not in plugin_invoker.capabilities:
@@ -235,8 +237,8 @@ class SingerTarget(SingerPlugin):
             raise LoaderStateError(
                 msg,
                 instruction=(
-                    "Set the `state_mode` extra only on a loader that declares "
-                    "the `state` capability"
+                    "Set the `state_mode` extra or a `loader://` state backend only "
+                    "for a loader that declares the `state` capability"
                 ),
             )
         return elt_context.job.job_name
