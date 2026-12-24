@@ -251,7 +251,7 @@ To store the state of these pipelines in the destination of the loader:
 
 To go back, set the extra to `write-only` or `off`. The configured state backend has the current state, so you do not need to copy it.
 
-When the extra is `write-only` or `read-write`, Meltano passes `--state-id <state ID>` to the loader, and the loader stores the state after it loads the records that the state covers. The loader needs permission to create the schema of the `state_namespace` extra, or the schema must exist. In a run that merges state, such as a run with `--full-refresh` or `--state-strategy merge`, Meltano merges each state from the extractor onto the stored state before it passes the state to the loader.
+When the extra is `write-only` or `read-write`, Meltano passes `--state-id <state ID>` to the loader, and the loader stores the state after it loads the records that the state covers. A SQL loader needs permission to create a table in the schema of the `state_namespace` extra, and to create that schema if it does not exist. In a run that merges state, such as a run with `--state-strategy merge`, or with `--full-refresh` and the default state strategy, Meltano merges each state from the extractor onto the stored state before it passes the state to the loader.
 
 When the extra is `read-write`, a run fails if the loader has no state for the pipeline but the configured state backend has. This happens, for example, after the destination is dropped or replaced, after the `state_namespace` extra changes, or when step 2 was skipped. Meltano does not choose between the two states for you:
 
@@ -289,7 +289,7 @@ During each load, the loader also stores the state of the pipeline that loads in
 
 `meltano state copy`, `meltano state move` and `meltano state merge --from-state-id` use the loader configuration of one environment for both state IDs. If each environment has its own destination, copy a state between environments with [`meltano state get` and `meltano state set`](#migrating-state).
 
-This backend does not lock state. Meltano already refuses to start a pipeline while another run of the same pipeline is in progress.
+This backend does not lock state. Meltano refuses to start a pipeline while another run of the same pipeline is in progress, but only if both runs use the same system database, and the new run does not use `--force`.
 
 ### Snowflake (External)
 

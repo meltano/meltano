@@ -173,11 +173,11 @@ Meltano passes `--state-namespace` with each of the other options. Its value is 
 | [`state_mode: read-write`](/concepts/plugins#state-mode-extra) | Yes | Yes | No |
 | [`state_backend.uri: loader://<name>`](/concepts/state_backends#loader) | Yes | Yes | Yes |
 
-With `--state-id`, the loader stores the latest non-empty Singer state that it receives, without changes. It stores a state after it writes the records that the state covers, and before it prints that state on stdout.
+With `--state-id`, the loader stores the latest Singer state that it receives, without changes, unless that state is empty. It stores a state after it writes the records that the state covers, and before it prints that state on stdout.
 
 `--read-state` and `--write-state` use the same JSON object, `{"<state ID>": <Singer state>}`. `--read-state` prints `{}` when there are no states, and a value of `{}` in the `--write-state` file deletes the state of that ID. The two options cannot be combined. With either of them, the loader reads nothing from stdin, loads no data, prints nothing else on stdout, and exits with a non-zero code on an error.
 
-Meltano does not lock state, so the loader needs no lock.
+Meltano does not lock the state that a loader stores. Pipelines with different state IDs can run at the same time, so storing one state must not affect the others.
 
 In `meltano run`, `meltano el` and `meltano elt`, a loader with this capability can store the state of the pipelines that load into it, with the [`state_mode` extra](/concepts/plugins#state-mode-extra). It can also be the [state backend](/concepts/state_backends#loader) of the project.
 
