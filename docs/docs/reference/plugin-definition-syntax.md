@@ -171,7 +171,7 @@ Meltano passes `--state-namespace` with each of the other options. Its value is 
 | --- | --- | --- | --- |
 | [`state_mode: write-only`](/concepts/plugins#state-mode-extra) | Yes | No | No |
 | [`state_mode: read-write`](/concepts/plugins#state-mode-extra) | Yes | Yes | No |
-| [`state_backend.uri: loader://<name>`](/concepts/state_backends#loader) | Yes | Yes | Yes |
+| [`state_backend.uri: loader://<name>`](/concepts/state_backends#state-capable-loaders) | Yes | Yes | Yes |
 
 With `--state-id`, the loader stores the latest Singer state that it receives, without changes, unless that state is empty. It stores a state after it writes the records that the state covers, and before it prints that state on stdout.
 
@@ -179,7 +179,7 @@ With `--state-id`, the loader stores the latest Singer state that it receives, w
 
 Meltano does not lock the state that a loader stores. Pipelines with different state IDs can run at the same time, so storing one state must not affect the others.
 
-In [`meltano run`](/reference/command-line-interface#run), [`meltano el`](/reference/command-line-interface#el) and [`meltano elt`](/reference/command-line-interface#elt), a loader with this capability can store the state of the pipelines that load into it, with the [`state_mode` extra](/concepts/plugins#state-mode-extra). It can also be the [state backend](/concepts/state_backends#loader) of the project.
+In [`meltano run`](/reference/command-line-interface#run), [`meltano el`](/reference/command-line-interface#el) and [`meltano elt`](/reference/command-line-interface#elt), a loader with this capability can store the state of the pipelines that load into it, with the [`state_mode` extra](/concepts/plugins#state-mode-extra). It can also be the [state backend](/concepts/state_backends#state-capable-loaders) of the project.
 
 ### `about` capability
 
