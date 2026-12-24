@@ -253,14 +253,14 @@ To go back, set the extra to `write-only` or `off`. The configured state backend
 
 When the extra is `write-only` or `read-write`, Meltano passes `--state-id <state ID>` to the loader, and the loader stores the state after it loads the records that the state covers. A SQL loader needs permission to create a table in the schema of the `state_namespace` extra, and to create that schema if it does not exist. In a run that merges state, such as a run with `--state-strategy merge`, or with `--full-refresh` and the default state strategy, Meltano merges each state from the extractor onto the stored state before it passes the state to the loader.
 
-When the extra is `read-write`, a run fails if the loader has no state for the pipeline but the configured state backend has. This happens, for example, after the destination is dropped or replaced, after the `state_namespace` extra changes, or when step 2 was skipped. Meltano does not choose between the two states for you:
+When the extra is `read-write`, a run fails if the loader has no state for the pipeline but the configured state backend has. This happens, for example, after the destination is dropped or replaced, after the `state_namespace` extra changes, or when step 2 was skipped. You can choose how to continue:
 
 - To load from the beginning, run with `--full-refresh --state-strategy overwrite`
 - To continue from the state in the configured state backend, run once with the extra set to `write-only`
 
 :::info
 
-`meltano state` commands use the configured state backend only. For a loader with the extra set to `read-write`, a change that they make does not affect the pipelines that load into it, so a command with a `meltano run` state ID of such a loader logs a warning.
+`meltano state` commands use the configured state backend only. For a loader with the extra set to `read-write`, changing state with these commands does not affect the pipelines that load into it, so Meltano logs a warning for the `meltano run` state ID of such a pipeline.
 
 :::
 
