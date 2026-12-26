@@ -90,7 +90,7 @@ install, no_install, only_install = get_install_options(include_only_install=Tru
     "--no-state-update",
     help=(
         "Run without state saving. Saved state is still read, unless "
-        "`--full-refresh` is also specified. Applies to all pipelines.",
+        "`--full-refresh` is also specified. Applies to all pipelines."
     ),
     show_envvar=True,
     envvar="MELTANO_RUN_NO_STATE_UPDATE",
