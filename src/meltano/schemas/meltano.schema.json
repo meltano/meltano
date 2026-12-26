@@ -1130,6 +1130,10 @@
             "gitlab-to-jsonl"
           ]
         },
+        "state_id_suffix": {
+          "type": "string",
+          "description": "A custom suffix used to generate the state ID of each extractor/loader pair in this job. Overrides the `state_id_suffix` of the environment."
+        },
         "tasks": {
           "oneOf": [
             {

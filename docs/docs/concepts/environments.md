@@ -108,6 +108,8 @@ The full ID when a suffix is present is `<environment_name>:<tap_name>-to-<targe
 
 `state_id_suffix` supports interpolation of environment variables to allow for dynamic state IDs (e.g. unique state for multiple `meltano run` invocations using the same environment and EL pair(s)).
 
+A [job can define its own `state_id_suffix`](/concepts/project#job-state-id-suffix), which takes precedence over that of the environment. The `--state-id-suffix` option of `meltano run` takes precedence over both.
+
 ## Activation
 
 To use an environment, you can pass the option `--environment=<ENV>` to the CLI command, or set the `MELTANO_ENVIRONMENT=<ENV>` variable.

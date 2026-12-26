@@ -16,7 +16,9 @@ from meltano.core.block.plugin_command import plugin_command_invoker
 from meltano.core.block.singer import CONSUMERS
 from meltano.core.plugin import PluginType
 from meltano.core.plugin.error import PluginNotFoundError
+from meltano.core.settings_service import FeatureFlags
 from meltano.core.task_sets_service import TaskSetsService
+from meltano.core.utils import EnvVarMissingBehavior, expand_env_vars
 
 if t.TYPE_CHECKING:
     import sys
@@ -29,6 +31,7 @@ if t.TYPE_CHECKING:
     from meltano.core.block.singer import SingerBlock
     from meltano.core.plugin.project_plugin import ProjectPlugin
     from meltano.core.project import Project
+    from meltano.core.task_sets import TaskSets
 
     if sys.version_info >= (3, 13):
         from collections.abc import Generator
@@ -103,7 +106,8 @@ class BlockParser:  # noqa: D101
             no_state_update: Whether to run with or without state updates.
             force: Whether to force a run if a job is already running (applies
                 to all found sets).
-            state_id_suffix: State ID suffix to use.
+            state_id_suffix: State ID suffix to use for all found sets. Takes
+                precedence over the suffix of a job.
             state_strategy: Strategy to use for state evolution.
             run_id: Custom run ID to use.
 
@@ -119,6 +123,7 @@ class BlockParser:  # noqa: D101
         self._force = force
         self._state_id_suffix = state_id_suffix
         self._plugins: list[ProjectPlugin] = []
+        self._job_state_id_suffixes: list[str | None] = []
         self._commands: dict[int, str] = {}
         self._mappings_ref: dict[int, str] = {}
         self._state_strategy = state_strategy
@@ -127,9 +132,9 @@ class BlockParser:  # noqa: D101
 
         task_sets_service: TaskSetsService = TaskSetsService(project)
 
-        blocks = self._expand_jobs(blocks, task_sets_service)
+        expanded_blocks = self._expand_jobs(blocks, task_sets_service)
 
-        for idx, name in enumerate(blocks):
+        for idx, (name, job_state_id_suffix) in enumerate(expanded_blocks):
             try:
                 parsed_name, command_name = name.split(":")
             except ValueError:
@@ -151,6 +156,7 @@ class BlockParser:  # noqa: D101
                 self._mappings_ref[idx] = parsed_name
 
             self._plugins.append(plugin)
+            self._job_state_id_suffixes.append(job_state_id_suffix)
             if command_name:
                 self._commands[idx] = command_name
                 self.log.debug(
@@ -167,32 +173,58 @@ class BlockParser:  # noqa: D101
         """The list of plugins in the block."""
         return self._plugins
 
-    def _expand_jobs(self, blocks: list[str], task_sets: TaskSetsService) -> list[str]:
+    def _expand_jobs(
+        self,
+        blocks: list[str],
+        task_sets: TaskSetsService,
+    ) -> list[tuple[str, str | None]]:
         """Expand any jobs present in a list of blocks into their raw block names.
 
         Example:
             Given a job named "somejob" which consists of a single task of "tap target":
-            ["somejob", "dbt:run"] -> ["tap", "target", "dbt:run"]
+            ["somejob", "dbt:run"] -> ["tap", "target", "dbt:run"], each paired
+            with the state ID suffix of the job it came from, if any.
 
         Args:
             blocks: List of block names to parse.
             task_sets: TaskSetsService to use.
 
         Returns:
-            List of block names with jobs expanded.
+            List of block names with jobs expanded, and their job's suffix.
         """
-        expanded_blocks: list[str] = []
+        expanded_blocks: list[tuple[str, str | None]] = []
         for name in blocks:
             if task_sets.exists(name):
-                self.log.debug(
-                    "expanding job to tasks",
-                    job_name=name,
-                    tasks=task_sets.get(name).flat_args,
-                )
-                expanded_blocks.extend(task_sets.get(name).flat_args)
+                job = task_sets.get(name)
+                tasks = job.flat_args
+                self.log.debug("expanding job to tasks", job_name=name, tasks=tasks)
+                suffix = self._expand_job_state_id_suffix(job)
+                expanded_blocks.extend((task, suffix) for task in tasks)
             else:
-                expanded_blocks.append(name)
+                expanded_blocks.append((name, None))
         return expanded_blocks
+
+    def _expand_job_state_id_suffix(self, job: TaskSets) -> str | None:
+        """Expand environment variables in the state ID suffix of a job.
+
+        Args:
+            job: The job to get the suffix of.
+
+        Returns:
+            The expanded suffix, or `None` if it is not used by this run.
+        """
+        if self._state_id_suffix or not job.state_id_suffix:
+            return None
+
+        with self.project.settings.feature_flag(
+            FeatureFlags.STRICT_ENV_VAR_MODE,
+            raise_error=False,
+        ) as strict_env_var_mode:
+            return expand_env_vars(
+                job.state_id_suffix,
+                {**self.project.dotenv_env, **self.project.settings.env},
+                if_missing=EnvVarMissingBehavior(strict_env_var_mode),
+            )
 
     def find_blocks(
         self,
@@ -272,7 +304,10 @@ class BlockParser:  # noqa: D101
             .with_full_refresh(full_refresh=self._full_refresh)
             .with_refresh_catalog(refresh_catalog=self._refresh_catalog)
             .with_no_state_update(no_state_update=self._no_state_update)
-            .with_state_id_suffix(self._state_id_suffix)
+            .with_state_id_suffix(
+                # The job that the extractor came from determines the suffix
+                self._state_id_suffix or self._job_state_id_suffixes[offset],
+            )
             .with_state_strategy(state_strategy=self._state_strategy)
             .with_run_id(self._run_id)
         )
