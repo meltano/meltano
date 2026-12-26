@@ -11,6 +11,10 @@ class ELContextProtocol(t.Protocol):
     full_refresh: bool | None
     state_strategy: StateStrategy
     refresh_catalog: bool | None
+    #: ID of the state this run reads from (and, unless state updates are
+    #: disabled, writes to). Set even when no job is created for the run,
+    #: e.g. with `--no-state-update`.
+    state_id: str | None = None
     #: The state that the run starts from, once a plugin of the pipeline has read it.
     initial_state: dict | None = None
 
