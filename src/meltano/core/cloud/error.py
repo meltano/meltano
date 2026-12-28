@@ -68,7 +68,8 @@ class CloudApiUrlError(MeltanoCloudError):
         """
         super().__init__(
             f"'{url}' is not a valid Meltano Cloud API URL",
-            f"Set '{env_var}' to a URL that starts with 'https://', or unset it",
+            f"Set '{env_var}' to a URL that starts with 'https://' and has no query "
+            "or fragment, or unset it",
         )
 
 

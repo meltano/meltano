@@ -338,12 +338,17 @@ class TestCloudPipelinesListErrors:
             assert "meltano cloud auth login" in str(result.exception)
         assert not api.called
 
+    @pytest.mark.parametrize("workspace_id", ("../profiles", ""))
     def test_malformed_workspace_id(
         self,
         cli_runner: CliRunner,
         api: requests_mock.Mocker,
+        monkeypatch: pytest.MonkeyPatch,
+        workspace_id: str,
     ) -> None:
-        result = cli_runner.invoke(cli, (*COMMAND, "--workspace", "../profiles"))
+        # The configured workspace must not be used instead.
+        monkeypatch.setenv("MELTANO_CLOUD_WORKSPACE_ID", WORKSPACE_ID)
+        result = cli_runner.invoke(cli, (*COMMAND, "--workspace", workspace_id))
         assert isinstance(result.exception, CloudWorkspaceIdError)
         assert not api.called
 
@@ -397,6 +402,12 @@ class TestCloudPipelinesListErrors:
                 CloudApiError,
                 "could not be read",
                 id="not-a-page",
+            ),
+            pytest.param(
+                {"json": page("pipelines", total_items=2)},
+                CloudApiError,
+                "returned 0 of 2 pipelines",
+                id="missing-items",
             ),
             pytest.param(
                 {"exc": requests.exceptions.ConnectionError("refused")},

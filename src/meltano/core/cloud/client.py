@@ -96,7 +96,8 @@ class CloudClient:
             Each item.
 
         Raises:
-            CloudApiError: If a page is not in the expected form.
+            CloudApiError: If a page is not in the expected form, or the pages
+                hold fewer items than the API counted.
         """
         page = 0
         seen: set[str] = set()
@@ -120,8 +121,15 @@ class CloudClient:
             seen.update(new_items)
 
             page += 1
-            if page >= total_pages or len(seen) >= total_items:
+            if len(seen) >= total_items:
                 return
+
+            if page >= total_pages:
+                reason = (
+                    f"Meltano Cloud at {self.api_url} returned {len(seen)} of "
+                    f"{total_items} {relation}"
+                )
+                raise CloudApiError(reason, "Try again")
 
     def _get(self, path: str, params: dict[str, t.Any]) -> t.Any:  # noqa: ANN401
         """Make a request to the API.

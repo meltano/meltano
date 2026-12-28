@@ -59,16 +59,23 @@ def cloud_api_url() -> str:
         The root URL, without a trailing slash.
 
     Raises:
-        CloudApiUrlError: If the configured URL would not protect the token.
+        CloudApiUrlError: If the configured URL is malformed, or would not
+            protect the token.
     """
     if not (url := os.environ.get(CLOUD_API_URL_ENV_VAR)):
         return CLOUD_API_ROOT
 
-    parsed = urlparse(url)
-    is_loopback = parsed.hostname in {"localhost", "127.0.0.1", "::1"}
-    if not parsed.hostname or not (
-        parsed.scheme == "https" or (parsed.scheme == "http" and is_loopback)
-    ):
+    try:
+        parsed = urlparse(url)
+        hostname = parsed.hostname
+        _ = parsed.port  # Only validated when it is read.
+    except ValueError as err:
+        raise CloudApiUrlError(CLOUD_API_URL_ENV_VAR, url) from err
+
+    is_loopback = hostname in {"localhost", "127.0.0.1", "::1"}
+    is_secure = parsed.scheme == "https" or (parsed.scheme == "http" and is_loopback)
+    # Paths are added to the end of the URL, so it cannot have a query or fragment.
+    if not hostname or not is_secure or "?" in url or "#" in url:
         raise CloudApiUrlError(CLOUD_API_URL_ENV_VAR, url)
 
     return url.rstrip("/")

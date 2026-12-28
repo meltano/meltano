@@ -417,7 +417,7 @@ class TestMeltanoHubService:
     def test_hub_api_url_follows_the_cloud_api_url(
         self,
         project: Project,
-        monkeypatch,
+        monkeypatch: pytest.MonkeyPatch,
     ) -> None:
         # The session belongs to that deployment, so no other may receive it.
         project.settings.unset("hub_url_auth")

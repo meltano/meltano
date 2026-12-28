@@ -82,9 +82,17 @@ class TestCloudApiUrl:
 
     @pytest.mark.parametrize(
         "url",
-        ("http://cloud.example.com/api", "cloud.example.com/api", "https://"),
+        (
+            pytest.param("http://cloud.example.com/api", id="not-https"),
+            pytest.param("cloud.example.com/api", id="no-scheme"),
+            pytest.param("https://", id="no-host"),
+            pytest.param("https://cloud.example.com/api?a=b", id="query"),
+            pytest.param("https://cloud.example.com/api#a", id="fragment"),
+            pytest.param("https://[cloud.example.com/api", id="unmatched-bracket"),
+            pytest.param("https://cloud.example.com:port/api", id="invalid-port"),
+        ),
     )
-    def test_rejects_a_url_that_would_expose_the_token(
+    def test_rejects_an_unusable_url(
         self,
         monkeypatch: pytest.MonkeyPatch,
         url: str,

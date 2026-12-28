@@ -72,15 +72,16 @@ class CloudPipelinesService:
             CloudWorkspaceNotSetError: If there is no workspace to use.
             CloudWorkspaceIdError: If the workspace ID is malformed.
         """
-        if not workspace_id:
+        # An empty ID that the user passed, such as from an unset shell variable,
+        # is malformed. It must not select the configured workspace.
+        if workspace_id is None:
             workspace_id = (
                 self.project.settings.get(WORKSPACE_ID_SETTING)
                 if self.project
                 else os.environ.get(WORKSPACE_ID_ENV_VAR)
             )
-
-        if not workspace_id:
-            raise CloudWorkspaceNotSetError
+            if not workspace_id:
+                raise CloudWorkspaceNotSetError
 
         try:
             return str(uuid.UUID(workspace_id))

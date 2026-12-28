@@ -347,7 +347,7 @@ export MELTANO_CLOUD_API_URL=https://cloud.example.com/api
 It applies to `meltano cloud pipelines` and, while you are logged in, to the plugin definitions that Meltano reads from Meltano Cloud.
 
 - Set it in your shell. Meltano ignores it in `meltano.yml` and `.env`, because your session token is sent to this address and a project must not be able to choose it.
-- The URL must start with `https://`, unless it is for `localhost`.
+- The URL must start with `https://`, unless it is for `localhost`, and cannot have a query string or fragment.
 - It does not change where `meltano cloud auth login` logs in, so the deployment must accept the token in your stored session. Use `MELTANO_CLOUD_CREDENTIALS_PATH` to keep a separate session for each deployment.
 
 ### `pipelines`
