@@ -242,6 +242,17 @@
         }
       }
     },
+    "cloud": {
+      "type": "object",
+      "description": "Meltano Cloud related settings.",
+      "properties": {
+        "workspace_id": {
+          "type": "string",
+          "description": "The ID of the Meltano Cloud workspace that the project is connected to.",
+          "format": "uuid"
+        }
+      }
+    },
     "elt": {
       "type": "object",
       "description": "ELT related settings",

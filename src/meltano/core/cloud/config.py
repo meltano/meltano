@@ -6,16 +6,20 @@ import os
 import typing as t
 from dataclasses import KW_ONLY, dataclass, field
 from pathlib import Path
-from urllib.parse import urljoin
+from urllib.parse import urljoin, urlparse
 
 import platformdirs
 
+from meltano.core.cloud.error import CloudApiUrlError
 from meltano.core.user_config import get_user_config_service
 
 # The Meltano Cloud API. It serves an index of the plugins that Meltano
 # supports, maintains and tests, and the login asks Auth0 for a token that this
 # same API accepts, which is why the audience names it.
 CLOUD_API_ROOT = "https://app.meltano.com/api"
+
+# Points the CLI at another Meltano Cloud deployment, such as staging.
+CLOUD_API_URL_ENV_VAR = "MELTANO_CLOUD_API_URL"
 
 # The identity provider is the one Meltano Cloud runs, so none of these are
 # configurable: pointing the CLI elsewhere only makes a login that cannot
@@ -42,6 +46,32 @@ LOGOUT_LINK = "https://link.meltano.com/logout"
 
 # How long to wait for the user to complete the login flow in their browser.
 LOGIN_TIMEOUT_SECONDS = 300.0
+
+
+def cloud_api_url() -> str:
+    """Get the root URL of the Meltano Cloud API.
+
+    The session token is sent to this address, so it is read from the process
+    environment only. A project's `meltano.yml` or `.env` file, which someone
+    else may have written, must not be able to choose where the token goes.
+
+    Returns:
+        The root URL, without a trailing slash.
+
+    Raises:
+        CloudApiUrlError: If the configured URL would not protect the token.
+    """
+    if not (url := os.environ.get(CLOUD_API_URL_ENV_VAR)):
+        return CLOUD_API_ROOT
+
+    parsed = urlparse(url)
+    is_loopback = parsed.hostname in {"localhost", "127.0.0.1", "::1"}
+    if not parsed.hostname or not (
+        parsed.scheme == "https" or (parsed.scheme == "http" and is_loopback)
+    ):
+        raise CloudApiUrlError(CLOUD_API_URL_ENV_VAR, url)
+
+    return url.rstrip("/")
 
 
 @dataclass(slots=True)
