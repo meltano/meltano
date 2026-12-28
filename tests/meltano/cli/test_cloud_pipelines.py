@@ -4,6 +4,7 @@ import json
 import typing as t
 from urllib.parse import parse_qs, urlparse
 
+import click
 import pytest
 import requests
 import requests_mock
@@ -83,7 +84,8 @@ def outside_project(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> None:
 
 
 def rows(result: Result) -> dict[str, list[str]]:
-    lines = [line.split() for line in result.stdout.splitlines()]
+    # Rich styles the output where color is forced, as it is in CI.
+    lines = [line.split() for line in click.unstyle(result.stdout).splitlines()]
     return {line[0]: line for line in lines if line}
 
 
@@ -129,7 +131,7 @@ class TestCloudPipelinesList:
 
         queries = [parse_qs(urlparse(r.url).query) for r in api.request_history]
         assert [query["page"] for query in queries] == [["0"], ["1"]]
-        assert api.last_request.headers["Authorization"] == "Bearer at"
+        assert api.request_history[-1].headers["Authorization"] == "Bearer at"
 
     @pytest.mark.usefixtures("project")
     def test_json(
