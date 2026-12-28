@@ -99,19 +99,28 @@ class CloudClient:
             CloudApiError: If a page is not in the expected form.
         """
         page = 0
+        seen: set[str] = set()
         while True:
             data = self._get(path, {"page": page, "size": PAGE_SIZE, "sort": sort})
             try:
                 # An empty collection has nothing embedded.
                 items = data.get("_embedded", {}).get(relation, [])
+                # The API can ignore the page size and return every item on each
+                # page, while it still counts the pages. Items can also move
+                # between pages, so do not rely on a page holding only new ones.
+                new_items = {
+                    item["id"]: item for item in items if item["id"] not in seen
+                }
+                total_items = int(data["page"]["totalElements"])
                 total_pages = int(data["page"]["totalPages"])
             except (AttributeError, KeyError, TypeError, ValueError) as err:
                 raise self._unexpected_response() from err
 
-            yield from items
+            yield from new_items.values()
+            seen.update(new_items)
 
             page += 1
-            if page >= total_pages:
+            if page >= total_pages or len(seen) >= total_items:
                 return
 
     def _get(self, path: str, params: dict[str, t.Any]) -> t.Any:  # noqa: ANN401

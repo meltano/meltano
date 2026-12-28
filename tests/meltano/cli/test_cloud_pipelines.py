@@ -53,8 +53,16 @@ def pipeline(name: str, **kwargs: t.Any) -> dict[str, t.Any]:
     }
 
 
-def page(relation: str, *items: dict, total_pages: int = 1) -> dict[str, t.Any]:
-    data: dict[str, t.Any] = {"page": {"totalPages": total_pages}}
+def page(
+    relation: str,
+    *items: dict,
+    total_items: int | None = None,
+    total_pages: int = 1,
+) -> dict[str, t.Any]:
+    total_items = len(items) if total_items is None else total_items
+    data: dict[str, t.Any] = {
+        "page": {"totalElements": total_items, "totalPages": total_pages},
+    }
     if items:
         data["_embedded"] = {relation: list(items)}
     return data
@@ -117,11 +125,19 @@ class TestCloudPipelinesList:
         api.get(
             pipelines_url(),
             [
-                {"json": page("pipelines", pipeline(job), total_pages=2)},
+                {
+                    "json": page(
+                        "pipelines",
+                        pipeline(job),
+                        total_items=2,
+                        total_pages=2,
+                    ),
+                },
                 {
                     "json": page(
                         "pipelines",
                         pipeline("legacy", status="DRAFT", schedule=None),
+                        total_items=2,
                         total_pages=2,
                     ),
                 },
@@ -143,6 +159,44 @@ class TestCloudPipelinesList:
         queries = [parse_qs(urlparse(r.url).query) for r in api.request_history]
         assert [query["page"] for query in queries] == [["0"], ["1"]]
         assert api.request_history[-1].headers["Authorization"] == "Bearer at"
+
+    @pytest.mark.usefixtures("outside_project")
+    @pytest.mark.parametrize(
+        ("pages", "requests_made"),
+        (
+            pytest.param([["a", "b"], ["a", "b"]], 1, id="page-size-ignored"),
+            pytest.param([["a"], ["a", "b"]], 2, id="item-moved-between-pages"),
+        ),
+    )
+    def test_lists_a_repeated_pipeline_once(
+        self,
+        cli_runner: CliRunner,
+        api: requests_mock.Mocker,
+        pages: list[list[str]],
+        requests_made: int,
+    ) -> None:
+        api.get(
+            pipelines_url(),
+            [
+                {
+                    "json": page(
+                        "pipelines",
+                        *(pipeline(name) for name in names),
+                        total_items=2,
+                        total_pages=2,
+                    ),
+                }
+                for names in pages
+            ],
+        )
+        result = cli_runner.invoke(
+            cli,
+            (*COMMAND, "--workspace", WORKSPACE_ID, "--format=json"),
+        )
+
+        assert result.exit_code == 0, result.output
+        assert [listed["name"] for listed in json.loads(result.stdout)] == ["a", "b"]
+        assert api.call_count == requests_made
 
     @pytest.mark.usefixtures("project")
     def test_json(
