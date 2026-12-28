@@ -2,6 +2,7 @@ from __future__ import annotations
 
 import json
 import typing as t
+from functools import partial
 from urllib.parse import parse_qs, urlparse
 
 import click
@@ -10,6 +11,8 @@ import requests
 import requests_mock
 
 from meltano.cli import cli
+from meltano.core.cloud import pipelines_service
+from meltano.core.cloud.client import CloudClient
 from meltano.core.cloud.credentials import Credentials, CredentialsStore
 from meltano.core.cloud.error import (
     CloudApiError,
@@ -73,8 +76,16 @@ def cloud_env(monkeypatch: pytest.MonkeyPatch, credentials_path: Path) -> None:
 
 
 @pytest.fixture
-def api() -> t.Iterator[requests_mock.Mocker]:
-    with requests_mock.Mocker() as mocker:
+def api(monkeypatch: pytest.MonkeyPatch) -> t.Iterator[requests_mock.Mocker]:
+    # Mock only the client's own session. Other tests can leave telemetry being
+    # sent in the background, which a global mock would intercept.
+    session = requests.Session()
+    monkeypatch.setattr(
+        pipelines_service,
+        "CloudClient",
+        partial(CloudClient, session=session),
+    )
+    with requests_mock.Mocker(session=session) as mocker:
         yield mocker
 
 
