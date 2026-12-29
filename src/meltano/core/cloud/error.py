@@ -100,8 +100,7 @@ class CloudWorkspaceIdError(MeltanoCloudError):
         """
         super().__init__(
             f"'{workspace_id}' is not a valid Meltano Cloud workspace ID",
-            "Run 'meltano cloud pipelines list' without a workspace set to list "
-            "the workspaces you can access",
+            "Run 'meltano cloud workspaces list' to list the workspaces you can access",
         )
 
 

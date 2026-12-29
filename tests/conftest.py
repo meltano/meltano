@@ -42,6 +42,7 @@ pytest_plugins = [
     "fixtures.fs",
     "fixtures.core",
     "fixtures.cli",
+    "fixtures.cloud",
     "fixtures.docker",
 ]
 

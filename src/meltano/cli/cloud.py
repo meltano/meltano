@@ -8,6 +8,7 @@ __lazy_modules__ = {
     "meltano.core.cloud.credentials",
     "meltano.core.cloud.error",
     "meltano.core.cloud.pipelines_service",
+    "meltano.core.cloud.workspaces_service",
     "rich.box",
     "rich.console",
     "rich.table",
@@ -30,12 +31,17 @@ from meltano.cli.utils import CliEnvironmentBehavior, InstrumentedCmd, Instrumen
 from meltano.core.cloud.auth import CloudAuthService
 from meltano.core.cloud.error import CloudWorkspaceNotSetError
 from meltano.core.cloud.pipelines_service import CloudPipelinesService
+from meltano.core.cloud.workspaces_service import CloudWorkspacesService
 
 if t.TYPE_CHECKING:
     from collections.abc import Sequence
 
     from meltano.core.cloud.credentials import Credentials
-    from meltano.core.cloud.pipelines_service import CloudPipeline, CloudWorkspace
+    from meltano.core.cloud.pipelines_service import CloudPipeline
+    from meltano.core.cloud.workspaces_service import CloudWorkspace
+
+# Fits a workspace ID and the start of its name.
+WORKSPACES_TABLE_MIN_WIDTH = 72
 
 
 @click.group(
@@ -187,6 +193,84 @@ def status(*, offline: bool) -> None:
     click.echo(f"Credentials:\t\t{service.store.path}")
 
 
+def _render_workspaces(
+    workspaces: Sequence[CloudWorkspace],
+    *,
+    err: bool = False,
+) -> None:
+    """Print workspaces as a table, or say on stderr that there are none.
+
+    Args:
+        workspaces: The workspaces to print.
+        err: Whether to print the table to stderr instead of stdout.
+    """
+    if not workspaces:
+        click.echo("You do not have access to any Meltano Cloud workspaces.", err=True)
+        return
+
+    table = Table(box=SIMPLE_HEAD, pad_edge=False)
+    table.add_column("NAME", overflow="fold")
+    table.add_column("ACTIVE", no_wrap=True)
+    table.add_column("ID", no_wrap=True)
+    for workspace in workspaces:
+        # Users choose the name, so do not read it as Rich markup.
+        table.add_row(
+            Text(workspace.name),
+            "*" if workspace.active else "",
+            workspace.id,
+        )
+
+    # Rich shortens IDs to fit a narrow terminal, and they must be shown in full.
+    # Let the terminal wrap the lines instead.
+    console = Console(stderr=err)
+    console.width = max(console.width, WORKSPACES_TABLE_MIN_WIDTH)
+    console.print(table)
+
+
+@cloud.group(
+    cls=InstrumentedGroup,
+    name="workspaces",
+    short_help="Interact with Meltano Cloud workspaces.",
+)
+def workspaces() -> None:
+    """Interact with the Meltano Cloud workspaces that you can access.
+
+    Read more at https://docs.meltano.com/reference/command-line-interface#workspaces
+    """
+
+
+@workspaces.command(
+    cls=InstrumentedCmd,
+    name="list",
+    short_help="List the Meltano Cloud workspaces that you can access.",
+    environment_behavior=CliEnvironmentBehavior.environment_optional_use_default,
+)
+@click.option(
+    "--format",
+    "list_format",
+    type=click.Choice(["table", "json"]),
+    default="table",
+    show_default=True,
+    help="Output format.",
+)
+@click.pass_context
+def list_workspaces(ctx: click.Context, *, list_format: str) -> None:
+    """List the Meltano Cloud workspaces that you can access, with their IDs.
+
+    The active workspace, which the 'cloud.workspace_id' setting is set to, is
+    marked with '*'. To connect a project to a workspace, run
+    'meltano config set meltano cloud.workspace_id <id>'.
+
+    Read more at https://docs.meltano.com/reference/command-line-interface#workspaces
+    """
+    listed = CloudWorkspacesService(ctx.obj["project"]).list_workspaces()
+
+    if list_format == "json":
+        click.echo(json.dumps([asdict(workspace) for workspace in listed], indent=2))
+    else:
+        _render_workspaces(listed)
+
+
 @cloud.group(
     cls=InstrumentedGroup,
     name="pipelines",
@@ -197,26 +281,6 @@ def pipelines() -> None:
 
     Read more at https://docs.meltano.com/reference/command-line-interface#pipelines
     """
-
-
-def _render_workspaces(workspaces: Sequence[CloudWorkspace]) -> None:
-    """Print the workspaces that the user can choose from, to stderr.
-
-    Args:
-        workspaces: The workspaces to print.
-    """
-    if not workspaces:
-        click.echo("You do not have access to any Meltano Cloud workspaces.", err=True)
-        return
-
-    table = Table(box=SIMPLE_HEAD, pad_edge=False)
-    table.add_column("WORKSPACE", overflow="fold")
-    table.add_column("ID", no_wrap=True)
-    for workspace in workspaces:
-        table.add_row(Text(workspace.name), workspace.id)
-
-    click.echo("You can access these Meltano Cloud workspaces:", err=True)
-    Console(stderr=True).print(table)
 
 
 def _render_pipelines(pipelines: Sequence[CloudPipeline]) -> None:
@@ -280,15 +344,18 @@ def list_pipelines(
 
     Read more at https://docs.meltano.com/reference/command-line-interface#pipelines
     """
-    service = CloudPipelinesService(ctx.obj["project"])
+    project = ctx.obj["project"]
+    workspaces_service = CloudWorkspacesService(project)
 
     try:
-        workspace_id = service.resolve_workspace_id(workspace_id)
+        workspace_id = workspaces_service.resolve_workspace_id(workspace_id)
     except CloudWorkspaceNotSetError:
-        _render_workspaces(service.list_workspaces())
+        if choices := workspaces_service.list_workspaces():
+            click.echo("You can access these Meltano Cloud workspaces:", err=True)
+        _render_workspaces(choices, err=True)
         raise
 
-    listed = service.list_pipelines(workspace_id)
+    listed = CloudPipelinesService(project).list_pipelines(workspace_id)
 
     if list_format == "json":
         click.echo(json.dumps([asdict(pipeline) for pipeline in listed], indent=2))
