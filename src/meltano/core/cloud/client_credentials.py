@@ -29,6 +29,11 @@ CLIENT_SECRET_ENV_VAR = "MELTANO_CLOUD_CLIENT_SECRET"  # noqa: S105
 # How long to wait for the identity provider to respond.
 REQUEST_TIMEOUT_SECONDS = 30
 
+# How long to use a token for when the identity provider does not say. This is
+# short, because the token cannot be told apart from one that has expired, but
+# lets the requests that one command makes share a token.
+ASSUMED_LIFETIME_SECONDS = 300
+
 # The statuses that a token endpoint uses to refuse a client.
 REJECTED_STATUSES = frozenset(
     {HTTPStatus.BAD_REQUEST, HTTPStatus.UNAUTHORIZED, HTTPStatus.FORBIDDEN},
@@ -135,8 +140,11 @@ class ClientCredentialsService:
             raise CloudAuthenticationError(reason, "Try again later")
 
         try:
+            data = response.json()
+            if data.get("expires_in") is None:
+                data["expires_in"] = ASSUMED_LIFETIME_SECONDS
             return Credentials.from_token_response(
-                response.json(),
+                data,
                 client_id=client.client_id,
                 api_url=self.api_url,
             )

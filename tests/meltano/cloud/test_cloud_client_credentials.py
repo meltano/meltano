@@ -162,6 +162,33 @@ class TestTokenRequest:
         assert "Bad secret ***" in str(exc_info.value)
         assert CLIENT_SECRET not in str(exc_info.value)
 
+    def test_escapes_control_characters_in_an_error(
+        self,
+        service: CloudAuthService,
+        cloud: requests_mock_module.Mocker,
+    ) -> None:
+        cloud.post(
+            TOKEN_URL,
+            status_code=401,
+            json={"error_description": "No\x1b[2J\r\nLogged in"},
+        )
+        with pytest.raises(CloudApiClientRejectedError) as exc_info:
+            service.require_credentials()
+        assert "No\\x1b[2J\\r\\nLogged in" in str(exc_info.value)
+        assert str(exc_info.value).isprintable()
+
+    @pytest.mark.parametrize("extra", ({}, {"expires_in": None}))
+    def test_token_without_a_lifetime_is_not_used_indefinitely(
+        self,
+        service: CloudAuthService,
+        cloud: requests_mock_module.Mocker,
+        extra: dict[str, None],
+    ) -> None:
+        cloud.post(TOKEN_URL, json={"access_token": "new-token", **extra})
+        expires_at = service.require_credentials().expires_at
+        assert expires_at is not None
+        assert expires_at <= datetime.now(tz=tz.utc) + timedelta(minutes=5)
+
     @pytest.mark.parametrize("body", ("<html>", '["error"]', "{}"))
     def test_rejected_client_without_an_explanation(
         self,
@@ -282,6 +309,34 @@ class TestDiscovery:
                 id="malformed-issuer",
             ),
             pytest.param(
+                RESOURCE_URL,
+                {
+                    "json": {
+                        **RESOURCE,
+                        "authorization_servers": ["https://localhost/"],
+                    },
+                },
+                "identity provider, 'https://localhost/'",
+                id="local-issuer",
+            ),
+            pytest.param(
+                ISSUER_URL,
+                {
+                    "json": {
+                        **ISSUER_METADATA,
+                        "token_endpoint": "http://localhost:8080/token",
+                    },
+                },
+                "token endpoint, 'http://localhost:8080/token'",
+                id="local-token-endpoint",
+            ),
+            pytest.param(
+                RESOURCE_URL,
+                {"status_code": 302, "headers": {"Location": "https://a.test/\x1b[2J"}},
+                "redirects to https://a.test/\\x1b[2J",
+                id="control-characters",
+            ),
+            pytest.param(
                 ISSUER_URL,
                 {"status_code": 301, "headers": {"Location": "https://other.test/"}},
                 "redirects to https://other.test/",
@@ -338,8 +393,12 @@ class TestDiscovery:
                 "http://localhost:8080/.well-known/oauth-protected-resource/api",
                 json={**RESOURCE, "resource": api_url},
             )
-            cloud.get(ISSUER_URL, json=ISSUER_METADATA)
-            cloud.post(TOKEN_URL, json=TOKEN)
+            token_url = "http://127.0.0.1:9000/token"
+            cloud.get(
+                ISSUER_URL,
+                json={**ISSUER_METADATA, "token_endpoint": token_url},
+            )
+            cloud.post(token_url, json=TOKEN)
             assert service.require_credentials().api_url == api_url
 
 
@@ -402,12 +461,14 @@ class TestSessionReuse:
         assert len(token_requests(cloud)) == 1
         assert not credentials_path.exists()
 
+    # Both are within the leeway, so the token is already due for renewal.
+    @pytest.mark.parametrize("expires_in", (0, 1))
     def test_requests_another_token_when_the_first_expires(
         self,
         cloud: requests_mock_module.Mocker,
+        expires_in: int,
     ) -> None:
-        # Within the leeway, so it is already due for renewal.
-        cloud.post(TOKEN_URL, json={**TOKEN, "expires_in": 1})
+        cloud.post(TOKEN_URL, json={**TOKEN, "expires_in": expires_in})
         CloudAuthService().require_credentials()
         CloudAuthService().require_credentials()
         assert len(token_requests(cloud)) == 2

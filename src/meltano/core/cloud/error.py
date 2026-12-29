@@ -5,6 +5,21 @@ from __future__ import annotations
 from meltano.core.error import MeltanoError
 
 
+def _escape_control_characters(text: str) -> str:
+    """Escape the characters that could change how a terminal shows a message.
+
+    Args:
+        text: The text, some of which may come from a server.
+
+    Returns:
+        The text, with every character that is not printable escaped.
+    """
+    return "".join(
+        char if char.isprintable() else char.encode("unicode_escape").decode()
+        for char in text
+    )
+
+
 class MeltanoCloudError(MeltanoError):
     """Base class for all Meltano Cloud errors."""
 
@@ -19,9 +34,12 @@ class CloudAuthenticationError(MeltanoCloudError):
             reason: A short explanation of the failure.
             instruction: A short instruction on how to fix the failure.
         """
+        # Either can repeat what an identity provider or a deployment said.
         super().__init__(
-            reason,
-            instruction or "Run 'meltano cloud auth login' to try again",
+            _escape_control_characters(reason),
+            _escape_control_characters(
+                instruction or "Run 'meltano cloud auth login' to try again",
+            ),
         )
 
 

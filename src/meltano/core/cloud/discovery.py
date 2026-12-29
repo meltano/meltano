@@ -16,7 +16,7 @@ from urllib.parse import urljoin, urlsplit, urlunsplit
 
 import requests
 
-from meltano.core.cloud.config import is_secure_url
+from meltano.core.cloud.config import is_loopback_url, is_secure_url
 from meltano.core.cloud.error import CloudDiscoveryError
 
 PROTECTED_RESOURCE_PATH = "/.well-known/oauth-protected-resource"
@@ -202,9 +202,14 @@ class DiscoveryService:
             raise CloudDiscoveryError(url, "the response is not a JSON object")
         return metadata
 
-    @staticmethod
-    def _require_secure_url(source: str, name: str, value: object) -> str:
-        if not isinstance(value, str) or not is_secure_url(value):
-            reason = f"its {name}, {value!r}, is not a valid 'https://' URL"
+    def _require_secure_url(self, source: str, name: str, value: object) -> str:
+        if (
+            not isinstance(value, str)
+            or not is_secure_url(value)
+            # Only a deployment on this machine has a reason to send a secret or
+            # token to another service on it, where it may not be encrypted.
+            or (is_loopback_url(value) and not is_loopback_url(self.api_url))
+        ):
+            reason = f"its {name}, {value!r}, is not an allowed 'https://' URL"
             raise CloudDiscoveryError(source, reason)
         return value

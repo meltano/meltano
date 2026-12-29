@@ -85,7 +85,7 @@ class Credentials:
             The credentials.
         """
         expires_at = None
-        if expires_in := data.get("expires_in"):
+        if (expires_in := data.get("expires_in")) is not None:
             expires_at = datetime.now(tz=tz.utc) + timedelta(seconds=int(expires_in))
 
         return cls(

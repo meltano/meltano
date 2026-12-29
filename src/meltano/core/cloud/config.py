@@ -51,6 +51,18 @@ LOGOUT_LINK = "https://link.meltano.com/logout"
 LOGIN_TIMEOUT_SECONDS = 300.0
 
 
+def is_loopback_url(url: str) -> bool:
+    """Whether a URL is for this machine.
+
+    Args:
+        url: The URL to check, which must be well formed.
+
+    Returns:
+        Whether the host is a loopback address.
+    """
+    return urlparse(url).hostname in {"localhost", "127.0.0.1", "::1"}
+
+
 def is_secure_url(url: str) -> bool:
     """Whether a token or secret can safely be sent to a URL.
 
@@ -68,8 +80,9 @@ def is_secure_url(url: str) -> bool:
     except ValueError:
         return False
 
-    is_loopback = hostname in {"localhost", "127.0.0.1", "::1"}
-    is_secure = parsed.scheme == "https" or (parsed.scheme == "http" and is_loopback)
+    is_secure = parsed.scheme == "https" or (
+        parsed.scheme == "http" and is_loopback_url(url)
+    )
     return bool(hostname) and is_secure and "?" not in url and "#" not in url
 
 

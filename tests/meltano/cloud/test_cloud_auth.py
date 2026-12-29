@@ -11,6 +11,7 @@ import urllib.request
 from datetime import datetime, timedelta
 from datetime import timezone as tz
 from http import HTTPStatus
+from unittest import mock
 from urllib.parse import parse_qs, urlparse
 
 import pytest
@@ -556,17 +557,31 @@ class TestLogout:
         assert service.logout(revoke=False) is True
         assert not requests_mock.called
 
+    @pytest.mark.parametrize(
+        ("response", "message"),
+        (
+            ({"exc": requests.ConnectionError("refused")}, "refused"),
+            ({"status_code": 503}, "status 503"),
+            ({"status_code": 302}, "status 302"),
+        ),
+    )
     def test_logout_when_revocation_fails(
         self,
         service: CloudAuthService,
         requests_mock: requests_mock_module.Mocker,
+        response: dict[str, t.Any],
+        message: str,
     ) -> None:
-        requests_mock.post(REVOKE_URL, exc=requests.ConnectionError("refused"))
+        requests_mock.post(REVOKE_URL, **response)
         service.store.set(Credentials(access_token="at", refresh_token="rt"))
 
-        # The local session is still cleared.
-        assert service.logout() is True
+        # The local session is still cleared, but the user is told about it.
+        with mock.patch("meltano.core.cloud.auth.logger") as logger:
+            assert service.logout() is True
         assert not service.config.credentials_path.exists()
+        logger.warning.assert_called_once()
+        assert "could not be revoked" in logger.warning.call_args.args[0]
+        assert message in logger.warning.call_args.args[1]
 
     def test_browser_logout_url(self, service: CloudAuthService) -> None:
         assert service.browser_logout_url() == (
@@ -938,3 +953,4 @@ class TestAnotherDeployment:
         assert not config.credentials_path.exists()
         assert bool(opened) is available
         assert ("browser session was not ended" in result.stderr) is not available
+        assert ("could not be revoked" in result.output) is not available

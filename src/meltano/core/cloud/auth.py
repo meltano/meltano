@@ -687,7 +687,7 @@ class CloudAuthService:
         return f"Meltano Cloud authentication failed{suffix}"
 
     def _revoke(self, refresh_token: str, api_url: str | None) -> None:
-        """Revoke a refresh token, ignoring any failure.
+        """Revoke a refresh token, or warn that it could not be revoked.
 
         Args:
             refresh_token: The refresh token to revoke.
@@ -699,13 +699,23 @@ class CloudAuthService:
             if config.client_secret:
                 payload["client_secret"] = config.client_secret
 
-            self.session.post(
+            response = self.session.post(
                 config.revoke_url,
                 data=payload,
                 timeout=REQUEST_TIMEOUT_SECONDS,
                 allow_redirects=False,
             )
         except (CloudDiscoveryError, requests.RequestException) as err:
-            # The local session is cleared either way, so a failure to revoke
-            # the token should not fail the logout.
-            logger.debug("Unable to revoke Meltano Cloud refresh token", error=str(err))
+            error = str(err)
+        else:
+            if response.status_code == HTTPStatus.OK:
+                return
+            error = f"{config.revoke_url} responded with status {response.status_code}"
+
+        # The local session is cleared either way, so this does not fail the
+        # logout, but the user should know that the session was not ended.
+        logger.warning(
+            "Your Meltano Cloud session was deleted from this machine, but could "
+            "not be revoked, so it stays valid until it expires: %s",
+            error,
+        )
