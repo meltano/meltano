@@ -56,9 +56,10 @@ class Credentials:
     id_token: str | None = None
     expires_at: datetime | None = None
     scope: str | None = None
-    # Only set for a session that belongs to an API client rather than a user,
-    # which is only valid for the deployment that it was requested for.
+    # Only set for a session that belongs to an API client rather than a user.
     client_id: str | None = None
+    # The deployment that the session is for, and must only be sent to. Not set
+    # for a user's session with the default deployment.
     api_url: str | None = None
 
     @classmethod
@@ -78,7 +79,7 @@ class Credentials:
                 refresh token from refresh responses unless rotation is
                 enabled, in which case the previous one remains valid.
             client_id: The API client that the token was issued to, if any.
-            api_url: The deployment that the API client's token is for.
+            api_url: The deployment that the token is for, if not the default.
 
         Returns:
             The credentials.
@@ -185,6 +186,8 @@ class Credentials:
         refreshed = Credentials.from_token_response(
             data,
             refresh_token=self.refresh_token,
+            client_id=self.client_id,
+            api_url=self.api_url,
         )
         # Auth0 only returns an ID token when 'openid' was requested, which is
         # not the case for a refresh, so keep the one we already have.

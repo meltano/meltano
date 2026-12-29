@@ -83,9 +83,9 @@ class CloudDiscoveryError(CloudAuthenticationError):
             reason: Why it could not be used.
         """
         super().__init__(
-            "Unable to find out how to log in to Meltano Cloud with an API client. "
+            "Unable to find out how to log in to Meltano Cloud. "
             f"The metadata at {url} cannot be used: {reason}",
-            "The client secret was not sent. Check that 'MELTANO_CLOUD_API_URL' is "
+            "No token or secret was sent. Check that 'MELTANO_CLOUD_API_URL' is "
             "the API address of a Meltano Cloud deployment that supports this",
         )
 

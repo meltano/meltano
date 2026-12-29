@@ -3,39 +3,30 @@
 Implements the OAuth 2.0 client credentials grant (RFC 6749, section 4.4), for
 use where nobody is present to complete a browser login, such as in CI.
 
-Each Meltano Cloud deployment can have its own identity provider, so nothing
-about it is assumed. The deployment names its identity provider and audience in
-its protected resource metadata (RFC 9728), and the identity provider names its
-token endpoint in its own metadata. The secret is only sent once both documents
-have been read and checked.
+The secret is only sent once the deployment has said which identity provider to
+use. See `meltano.core.cloud.discovery`.
 """
 
 from __future__ import annotations
 
 import os
-import typing as t
 from dataclasses import dataclass, field
 from http import HTTPStatus
-from urllib.parse import urlsplit, urlunsplit
 
 import requests
 
-from meltano.core.cloud.config import is_secure_url
 from meltano.core.cloud.credentials import Credentials
+from meltano.core.cloud.discovery import DiscoveryService
 from meltano.core.cloud.error import (
     CloudApiClientIncompleteError,
     CloudApiClientRejectedError,
     CloudAuthenticationError,
-    CloudDiscoveryError,
 )
 
 CLIENT_ID_ENV_VAR = "MELTANO_CLOUD_CLIENT_ID"
 CLIENT_SECRET_ENV_VAR = "MELTANO_CLOUD_CLIENT_SECRET"  # noqa: S105
 
-PROTECTED_RESOURCE_PATH = "/.well-known/oauth-protected-resource"
-OPENID_CONFIGURATION_PATH = "/.well-known/openid-configuration"
-
-# How long to wait for the deployment or its identity provider to respond.
+# How long to wait for the identity provider to respond.
 REQUEST_TIMEOUT_SECONDS = 30
 
 # The statuses that a token endpoint uses to refuse a client.
@@ -82,14 +73,6 @@ class ApiClient:
         return None
 
 
-@dataclass(frozen=True, slots=True)
-class TokenEndpoint:
-    """Where to request a token for a deployment, and what to request."""
-
-    url: str
-    audience: str
-
-
 class ClientCredentialsService:
     """Gets access tokens for a Meltano Cloud API client."""
 
@@ -118,10 +101,10 @@ class ClientCredentialsService:
                 API client.
             CloudAuthenticationError: If the request failed.
         """
-        endpoint = self.discover()
+        endpoint = DiscoveryService(self.api_url, self.session).discover()
         try:
             response = self.session.post(
-                endpoint.url,
+                endpoint.token_url,
                 data={
                     "grant_type": "client_credentials",
                     "client_id": client.client_id,
@@ -146,7 +129,7 @@ class ClientCredentialsService:
 
         if response.status_code != HTTPStatus.OK:
             reason = (
-                f"Meltano Cloud authentication at {endpoint.url} responded with "
+                f"Meltano Cloud authentication at {endpoint.token_url} responded with "
                 f"status {response.status_code}"
             )
             raise CloudAuthenticationError(reason, "Try again later")
@@ -159,94 +142,10 @@ class ClientCredentialsService:
             )
         except (AttributeError, KeyError, TypeError, ValueError):
             reason = (
-                f"The authentication response from {endpoint.url} could not be read"
+                f"The authentication response from {endpoint.token_url} "
+                "could not be read"
             )
             raise CloudAuthenticationError(reason, "Try again later") from None
-
-    def discover(self) -> TokenEndpoint:
-        """Find where the deployment's access tokens come from.
-
-        Returns:
-            The token endpoint, and the audience to request.
-
-        Raises:
-            CloudDiscoveryError: If any part could not be found, or would not
-                protect the client secret.
-        """
-        url = self._protected_resource_url()
-        metadata = self._get_metadata(url)
-
-        # RFC 9728 requires this check. Without it, a deployment could ask for
-        # a token that is meant for another one, and then receive that token.
-        resource = metadata.get("resource")
-        if not isinstance(resource, str) or resource.rstrip("/") != self.api_url:
-            reason = f"it describes {resource!r}, not {self.api_url!r}"
-            raise CloudDiscoveryError(url, reason)
-
-        issuers = metadata.get("authorization_servers")
-        if not isinstance(issuers, list) or not issuers:
-            raise CloudDiscoveryError(url, "it names no identity provider")
-        issuer = self._require_secure_url(url, "identity provider", issuers[0])
-
-        url = issuer.rstrip("/") + OPENID_CONFIGURATION_PATH
-        metadata = self._get_metadata(url)
-        if metadata.get("issuer") != issuer:
-            reason = f"it describes {metadata.get('issuer')!r}, not {issuer!r}"
-            raise CloudDiscoveryError(url, reason)
-
-        token_url = self._require_secure_url(
-            url,
-            "token endpoint",
-            metadata.get("token_endpoint"),
-        )
-        return TokenEndpoint(url=token_url, audience=resource)
-
-    def _protected_resource_url(self) -> str:
-        """Get the URL of the deployment's metadata.
-
-        Returns:
-            The URL, which has the well-known path between the host and the path
-            of the API, as described by RFC 9728.
-        """
-        parts = urlsplit(self.api_url)
-        return urlunsplit(parts._replace(path=PROTECTED_RESOURCE_PATH + parts.path))
-
-    def _get_metadata(self, url: str) -> dict[str, t.Any]:
-        try:
-            response = self.session.get(
-                url,
-                headers={"Accept": "application/json"},
-                timeout=REQUEST_TIMEOUT_SECONDS,
-                allow_redirects=False,
-            )
-        except requests.RequestException as err:
-            raise CloudDiscoveryError(url, f"the request failed: {err}") from err
-
-        if response.is_redirect:
-            location = response.headers["Location"]
-            raise CloudDiscoveryError(url, f"it redirects to {location}")
-
-        if response.status_code != HTTPStatus.OK:
-            reason = f"the response had status {response.status_code}"
-            raise CloudDiscoveryError(url, reason)
-
-        # A deployment that does not publish its metadata can answer with a web
-        # page and a successful status.
-        try:
-            metadata = response.json()
-        except ValueError as err:
-            raise CloudDiscoveryError(url, "the response is not JSON") from err
-
-        if not isinstance(metadata, dict):
-            raise CloudDiscoveryError(url, "the response is not a JSON object")
-        return metadata
-
-    @staticmethod
-    def _require_secure_url(source: str, name: str, value: object) -> str:
-        if not isinstance(value, str) or not is_secure_url(value):
-            reason = f"its {name}, {value!r}, is not a valid 'https://' URL"
-            raise CloudDiscoveryError(source, reason)
-        return value
 
     @staticmethod
     def _error_details(response: requests.Response, client: ApiClient) -> str | None:

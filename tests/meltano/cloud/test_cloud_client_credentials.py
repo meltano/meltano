@@ -319,7 +319,7 @@ class TestDiscovery:
         with pytest.raises(CloudDiscoveryError) as exc_info:
             service.require_credentials()
         assert message in str(exc_info.value)
-        assert "secret was not sent" in str(exc_info.value)
+        assert "No token or secret was sent" in str(exc_info.value)
         assert not token_requests(cloud)
         assert {request.hostname for request in cloud.request_history} <= {
             "cloud.example.com",

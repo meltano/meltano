@@ -4,7 +4,7 @@ from __future__ import annotations
 
 import os
 import typing as t
-from dataclasses import KW_ONLY, dataclass, field
+from dataclasses import KW_ONLY, dataclass, field, replace
 from pathlib import Path
 from urllib.parse import urljoin, urlparse
 
@@ -12,6 +12,9 @@ import platformdirs
 
 from meltano.core.cloud.error import CloudApiUrlError
 from meltano.core.user_config import get_user_config_service
+
+if t.TYPE_CHECKING:
+    from meltano.core.cloud.discovery import BrowserLogin
 
 # The Meltano Cloud API. It serves an index of the plugins that Meltano
 # supports, maintains and tests, and the login asks Auth0 for a token that this
@@ -21,9 +24,9 @@ CLOUD_API_ROOT = "https://app.meltano.com/api"
 # Points the CLI at another Meltano Cloud deployment, such as staging.
 CLOUD_API_URL_ENV_VAR = "MELTANO_CLOUD_API_URL"
 
-# The identity provider is the one Meltano Cloud runs, so none of these are
-# configurable: pointing the CLI elsewhere only makes a login that cannot
-# succeed.
+# The identity provider of the default deployment. Any other deployment names its
+# own (see `meltano.core.cloud.discovery`), so none of these are configurable:
+# pointing the CLI elsewhere only makes a login that cannot succeed.
 AUTH_AUDIENCE = CLOUD_API_ROOT
 AUTH_DOMAIN = "identity.matatika.com"
 AUTH_CLIENT_ID = "OxWCH8ianlswOoKQ8i9X1cBg6cZ4NuwG"
@@ -99,8 +102,8 @@ class CloudAuthConfig:
     """Auth0 configuration for the Meltano Cloud login flow.
 
     Only the credentials path is resolved from the environment or the Meltano
-    user configuration file. The rest describe the identity provider Meltano
-    Cloud runs, and are fixed.
+    user configuration file. The rest describe the identity provider of the
+    default deployment, unless they are replaced by `for_deployment`.
     """
 
     _: KW_ONLY
@@ -120,6 +123,8 @@ class CloudAuthConfig:
             platformdirs.user_config_path("meltano") / "cloud" / "credentials.json"
         ),
     )
+    # What another deployment said about its own identity provider.
+    discovered: BrowserLogin | None = None
 
     @classmethod
     def from_env(cls, data: dict[str, t.Any] | None = None) -> CloudAuthConfig:
@@ -145,35 +150,58 @@ class CloudAuthConfig:
 
         return cls(**kwargs)
 
+    def for_deployment(self, discovered: BrowserLogin) -> CloudAuthConfig:
+        """Create a configuration for a deployment other than the default.
+
+        Args:
+            discovered: What the deployment said about its identity provider.
+
+        Returns:
+            The configuration, which uses that identity provider only.
+        """
+        return replace(
+            self,
+            client_id=discovered.client_id,
+            client_secret=None,
+            audience=discovered.audience,
+            discovered=discovered,
+        )
+
     @property
     def base_url(self) -> str:
-        """The base URL of the Auth0 tenant."""
+        """The base URL of the default deployment's Auth0 tenant."""
         return f"https://{self.domain}/"
 
     @property
     def authorize_url(self) -> str:
         """The Auth0 authorization endpoint."""
-        return LOGIN_LINK
+        return self.discovered.authorize_url if self.discovered else LOGIN_LINK
 
     @property
     def token_url(self) -> str:
         """The Auth0 token endpoint."""
+        if self.discovered:
+            return self.discovered.token_url
         return urljoin(self.base_url, "oauth/token")
 
     @property
     def revoke_url(self) -> str:
         """The Auth0 token revocation endpoint."""
+        if self.discovered:
+            return self.discovered.revoke_url
         return urljoin(self.base_url, "oauth/revoke")
 
     @property
     def user_info_url(self) -> str:
         """The Auth0 user info endpoint."""
+        if self.discovered:
+            return self.discovered.user_info_url
         return urljoin(self.base_url, "userinfo")
 
     @property
     def logout_url(self) -> str:
         """The Auth0 logout endpoint."""
-        return LOGOUT_LINK
+        return self.discovered.logout_url if self.discovered else LOGOUT_LINK
 
     @property
     def scope(self) -> str:

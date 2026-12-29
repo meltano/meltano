@@ -17,6 +17,7 @@ import pytest
 import requests
 import requests_mock as requests_mock_module
 
+from meltano.cli import cli
 from meltano.core.cloud.auth import (
     CloudAuthService,
     _CallbackHTTPServer,
@@ -28,11 +29,14 @@ from meltano.core.cloud.credentials import Credentials, CredentialsStore
 from meltano.core.cloud.error import (
     CallbackServerError,
     CloudAuthenticationError,
+    CloudDiscoveryError,
     CloudNotAuthenticatedError,
 )
 
 if t.TYPE_CHECKING:
     from pathlib import Path
+
+    from click.testing import CliRunner
 
 TOKEN_URL = "https://tenant.auth0.com/oauth/token"
 REVOKE_URL = "https://tenant.auth0.com/oauth/revoke"
@@ -91,6 +95,14 @@ class FakeBrowser:
     def join(self) -> None:
         if self.thread is not None:
             self.thread.join(timeout=10)
+
+
+@pytest.fixture(autouse=True)
+def cloud_env(monkeypatch: pytest.MonkeyPatch) -> None:
+    """Use the default deployment, whatever the developer's shell has set."""
+    monkeypatch.delenv("MELTANO_CLOUD_API_URL", raising=False)
+    monkeypatch.delenv("MELTANO_CLOUD_CLIENT_ID", raising=False)
+    monkeypatch.delenv("MELTANO_CLOUD_CLIENT_SECRET", raising=False)
 
 
 @pytest.fixture
@@ -713,3 +725,216 @@ class TestAudience:
         requests_mock.post(TOKEN_URL, json=TOKEN_RESPONSE)
         query = self._authorize_query(service, monkeypatch)
         assert "audience" not in query
+
+
+class TestAnotherDeployment:
+    """A deployment other than the default has an identity provider of its own."""
+
+    API_URL = "http://localhost:8080/api"
+    RESOURCE_URL = "http://localhost:8080/.well-known/oauth-protected-resource/api"
+    ISSUER = "https://identity-staging.example.com/"
+    ISSUER_URL = f"{ISSUER}.well-known/openid-configuration"
+    RESOURCE: t.ClassVar[dict[str, t.Any]] = {
+        "resource": API_URL,
+        "authorization_servers": [ISSUER],
+        "meltano_cli_client_id": "staging-cli",
+    }
+    ISSUER_METADATA: t.ClassVar[dict[str, t.Any]] = {
+        "issuer": ISSUER,
+        "authorization_endpoint": f"{ISSUER}authorize",
+        "token_endpoint": f"{ISSUER}oauth/token",
+        "revocation_endpoint": f"{ISSUER}oauth/revoke",
+        "userinfo_endpoint": f"{ISSUER}userinfo",
+    }
+
+    @pytest.fixture(autouse=True)
+    def deployment(
+        self,
+        monkeypatch: pytest.MonkeyPatch,
+        requests_mock: requests_mock_module.Mocker,
+    ) -> None:
+        # Only this deployment and its identity provider are mocked, so a
+        # request to the default one fails.
+        monkeypatch.setenv("MELTANO_CLOUD_API_URL", self.API_URL)
+        requests_mock.get(self.RESOURCE_URL, json=self.RESOURCE)
+        requests_mock.get(self.ISSUER_URL, json=self.ISSUER_METADATA)
+        requests_mock.post(f"{self.ISSUER}oauth/token", json=TOKEN_RESPONSE)
+        requests_mock.post(f"{self.ISSUER}oauth/revoke")
+
+    def session_for(self, **kwargs: t.Any) -> Credentials:
+        return Credentials(
+            access_token="at",
+            refresh_token="rt",
+            api_url=self.API_URL,
+            **kwargs,
+        )
+
+    def test_login_uses_the_discovered_identity_provider(
+        self,
+        service: CloudAuthService,
+        requests_mock: requests_mock_module.Mocker,
+        monkeypatch: pytest.MonkeyPatch,
+    ) -> None:
+        # A secret for the default identity provider must not go to another one.
+        service.config.client_secret = "default-secret"
+        browser = FakeBrowser({"code": "auth-code"})
+        monkeypatch.setattr("webbrowser.open_new_tab", browser)
+
+        credentials = service.login()
+        browser.join()
+
+        query = parse_qs(urlparse(browser.authorize_url).query)
+        assert browser.authorize_url.startswith(f"{self.ISSUER}authorize?")
+        assert query["client_id"] == ["staging-cli"]
+        assert query["audience"] == [self.API_URL]
+
+        body = parse_qs(requests_mock.last_request.text)
+        assert requests_mock.last_request.url == f"{self.ISSUER}oauth/token"
+        assert body["client_id"] == ["staging-cli"]
+        assert "client_secret" not in body
+
+        assert credentials.api_url == self.API_URL
+        assert service.get_credentials() == credentials
+
+    @pytest.mark.parametrize(
+        ("changes", "issuer_changes", "message"),
+        (
+            ({"meltano_cli_client_id": None}, {}, "no 'meltano_cli_client_id'"),
+            ({"meltano_cli_client_id": ""}, {}, "no 'meltano_cli_client_id'"),
+            ({"authorization_servers": []}, {}, "names no identity provider"),
+            ({}, {"authorization_endpoint": None}, "authorization endpoint, None"),
+            (
+                {},
+                {"authorization_endpoint": "http://evil.test/authorize"},
+                "authorization endpoint, 'http://evil.test/authorize'",
+            ),
+        ),
+    )
+    def test_login_does_not_fall_back(
+        self,
+        service: CloudAuthService,
+        requests_mock: requests_mock_module.Mocker,
+        monkeypatch: pytest.MonkeyPatch,
+        changes: dict[str, t.Any],
+        issuer_changes: dict[str, t.Any],
+        message: str,
+    ) -> None:
+        requests_mock.get(self.RESOURCE_URL, json={**self.RESOURCE, **changes})
+        requests_mock.get(
+            self.ISSUER_URL,
+            json={**self.ISSUER_METADATA, **issuer_changes},
+        )
+        opened: list[str] = []
+        monkeypatch.setattr("webbrowser.open_new_tab", opened.append)
+
+        with pytest.raises(CloudDiscoveryError) as exc_info:
+            service.login()
+        assert message in str(exc_info.value)
+        assert not opened
+
+    def test_refresh_uses_the_discovered_identity_provider(
+        self,
+        service: CloudAuthService,
+        requests_mock: requests_mock_module.Mocker,
+    ) -> None:
+        service.store.set(
+            self.session_for(
+                expires_at=datetime.now(tz=tz.utc) - timedelta(seconds=1),
+            ),
+        )
+        credentials = service.get_credentials()
+
+        assert credentials.access_token == "new-access-token"
+        assert credentials.api_url == self.API_URL
+        assert requests_mock.last_request.url == f"{self.ISSUER}oauth/token"
+        assert parse_qs(requests_mock.last_request.text)["client_id"] == ["staging-cli"]
+
+    def test_refresh_does_not_follow_a_redirect(
+        self,
+        service: CloudAuthService,
+        requests_mock: requests_mock_module.Mocker,
+    ) -> None:
+        requests_mock.post(
+            f"{self.ISSUER}oauth/token",
+            status_code=307,
+            headers={"Location": "https://evil.test/"},
+        )
+        with pytest.raises(CloudAuthenticationError, match="authentication failed"):
+            service.refresh(self.session_for())
+        assert requests_mock.last_request.hostname == "identity-staging.example.com"
+
+    def test_user_info_uses_the_discovered_identity_provider(
+        self,
+        service: CloudAuthService,
+        requests_mock: requests_mock_module.Mocker,
+    ) -> None:
+        requests_mock.get(f"{self.ISSUER}userinfo", json={"email": "me@example.com"})
+        user_info = service.get_user_info(self.session_for())
+        assert user_info == {"email": "me@example.com"}
+
+    def test_session_is_only_used_for_its_own_deployment(
+        self,
+        service: CloudAuthService,
+        monkeypatch: pytest.MonkeyPatch,
+    ) -> None:
+        # A session with the default deployment is not sent to this one.
+        service.store.set(Credentials(access_token="at"))
+        assert service.get_credentials() is None
+
+        # Nor is this one's sent to the default.
+        service.store.set(self.session_for())
+        assert service.get_credentials() is not None
+        monkeypatch.delenv("MELTANO_CLOUD_API_URL")
+        assert service.get_credentials() is None
+
+    def test_logout_uses_the_identity_provider_of_the_session(
+        self,
+        service: CloudAuthService,
+        requests_mock: requests_mock_module.Mocker,
+        monkeypatch: pytest.MonkeyPatch,
+    ) -> None:
+        # Even when the CLI no longer points at that deployment.
+        monkeypatch.delenv("MELTANO_CLOUD_API_URL")
+        service.store.set(self.session_for())
+
+        assert service.logout() is True
+        assert requests_mock.last_request.url == f"{self.ISSUER}oauth/revoke"
+        assert service.browser_logout_url(self.API_URL) == (
+            f"{self.ISSUER}v2/logout?client_id=staging-cli"
+        )
+
+    @pytest.mark.parametrize("available", (True, False))
+    def test_logout_command(
+        self,
+        cli_runner: CliRunner,
+        config: CloudAuthConfig,
+        session: requests.Session,
+        requests_mock: requests_mock_module.Mocker,
+        monkeypatch: pytest.MonkeyPatch,
+        available: bool,  # noqa: FBT001
+    ) -> None:
+        if not available:
+            requests_mock.get(self.RESOURCE_URL, status_code=503)
+        monkeypatch.setenv(
+            "MELTANO_CLOUD_CREDENTIALS_PATH",
+            str(config.credentials_path),
+        )
+        monkeypatch.setenv("MELTANO_SNOWPLOW_COLLECTOR_ENDPOINTS", "[]")
+        monkeypatch.setattr(
+            "meltano.core.cloud.auth.requests.Session",
+            lambda: session,
+        )
+        opened: list[str] = []
+        monkeypatch.setattr(
+            "webbrowser.open_new_tab",
+            lambda url: opened.append(url) or True,
+        )
+        CredentialsStore(config.credentials_path).set(self.session_for())
+
+        result = cli_runner.invoke(cli, ("cloud", "auth", "logout", "--web"))
+
+        assert result.exit_code == 0, result.output
+        assert "Successfully logged out" in result.stdout
+        assert not config.credentials_path.exists()
+        assert bool(opened) is available
+        assert ("browser session was not ended" in result.stderr) is not available

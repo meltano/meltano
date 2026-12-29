@@ -6,6 +6,9 @@ Native Apps"). The browser is sent to the Auth0 Universal Login page, and the
 resulting authorization code is caught by a short-lived HTTP server listening
 on the loopback interface.
 
+A deployment other than the default names its own identity provider. See
+`meltano.core.cloud.discovery`.
+
 When an API client is set in the environment, it is used instead. See
 `meltano.core.cloud.client_credentials`.
 """
@@ -28,11 +31,17 @@ import requests
 import structlog
 
 from meltano.core.cloud.client_credentials import ApiClient, ClientCredentialsService
-from meltano.core.cloud.config import CloudAuthConfig, cloud_api_url
+from meltano.core.cloud.config import (
+    CLOUD_API_ROOT,
+    CloudAuthConfig,
+    cloud_api_url,
+)
 from meltano.core.cloud.credentials import Credentials, CredentialsStore
+from meltano.core.cloud.discovery import DiscoveryService
 from meltano.core.cloud.error import (
     CallbackServerError,
     CloudAuthenticationError,
+    CloudDiscoveryError,
     CloudNotAuthenticatedError,
 )
 
@@ -209,6 +218,29 @@ class CloudAuthService:
         self.config = config or CloudAuthConfig.from_env()
         self.store = store or CredentialsStore(self.config.credentials_path)
         self.session = session or requests.Session()
+        self._deployment_configs: dict[str, CloudAuthConfig] = {}
+
+    def _config_for(self, api_url: str | None) -> CloudAuthConfig:
+        """Get the configuration to log in to a deployment with.
+
+        Args:
+            api_url: The root URL of the deployment's API, or `None` for the
+                default deployment.
+
+        Returns:
+            The configuration. Only the default deployment uses the one that is
+            built in: any other must name its own identity provider.
+        """
+        if api_url in {None, CLOUD_API_ROOT}:
+            return self.config
+
+        if api_url not in self._deployment_configs:
+            discovered = DiscoveryService(
+                api_url,
+                self.session,
+            ).discover_browser_login()
+            self._deployment_configs[api_url] = self.config.for_deployment(discovered)
+        return self._deployment_configs[api_url]
 
     def login(
         self,
@@ -234,12 +266,15 @@ class CloudAuthService:
         Raises:
             CloudAuthenticationError: If the login flow did not complete.
         """
+        api_url = cloud_api_url()
+        config = self._config_for(api_url)
         code_verifier = generate_code_verifier()
         state = secrets.token_urlsafe(32)
 
         with self._callback_server() as server:
             redirect_uri = self._redirect_uri(server.server_address[1])
             login_url = self._authorize_url(
+                config,
                 code_challenge=generate_code_challenge(code_verifier),
                 state=state,
                 redirect_uri=redirect_uri,
@@ -266,10 +301,19 @@ class CloudAuthService:
             reason = "The Meltano Cloud login response did not include a code"
             raise CloudAuthenticationError(reason)
 
-        credentials = self._exchange_code(
-            code=code,
-            code_verifier=code_verifier,
-            redirect_uri=redirect_uri,
+        data = self._token_request(
+            config,
+            {
+                "grant_type": "authorization_code",
+                "client_id": config.client_id,
+                "code": code,
+                "code_verifier": code_verifier,
+                "redirect_uri": redirect_uri,
+            },
+        )
+        credentials = Credentials.from_token_response(
+            data,
+            api_url=None if api_url == CLOUD_API_ROOT else api_url,
         )
         self.store.set(credentials)
         return credentials
@@ -312,19 +356,24 @@ class CloudAuthService:
             return False
 
         if revoke and credentials.refresh_token:
-            self._revoke(credentials.refresh_token)
+            self._revoke(credentials.refresh_token, credentials.api_url)
 
         self.store.clear()
         return True
 
-    def browser_logout_url(self) -> str:
+    def browser_logout_url(self, api_url: str | None = None) -> str:
         """Get the URL that ends the Auth0 session in the user's browser.
+
+        Args:
+            api_url: The deployment that the session was for, or `None` for the
+                default deployment.
 
         Returns:
             The Auth0 logout URL.
         """
-        query = urlencode({"client_id": self.config.client_id})
-        return f"{self.config.logout_url}?{query}"
+        config = self._config_for(api_url)
+        query = urlencode({"client_id": config.client_id})
+        return f"{config.logout_url}?{query}"
 
     def get_credentials(self, *, refresh: bool = True) -> Credentials | None:
         """Get the stored credentials, refreshing them if needed.
@@ -351,7 +400,7 @@ class CloudAuthService:
         if credentials is None:
             return None
 
-        if credentials.client_id and credentials.api_url != cloud_api_url():
+        if (credentials.api_url or CLOUD_API_ROOT) != cloud_api_url():
             logger.debug("Meltano Cloud session is for another deployment")
             return None
 
@@ -399,10 +448,12 @@ class CloudAuthService:
             reason = "The Meltano Cloud session cannot be renewed"
             raise CloudAuthenticationError(reason)
 
+        config = self._config_for(credentials.api_url)
         data = self._token_request(
+            config,
             {
                 "grant_type": "refresh_token",
-                "client_id": self.config.client_id,
+                "client_id": config.client_id,
                 "refresh_token": credentials.refresh_token,
             },
         )
@@ -422,9 +473,10 @@ class CloudAuthService:
         Raises:
             CloudAuthenticationError: If the profile could not be fetched.
         """
+        config = self._config_for(credentials.api_url)
         try:
             response = self.session.get(
-                self.config.user_info_url,
+                config.user_info_url,
                 headers=credentials.auth_header,
                 timeout=REQUEST_TIMEOUT_SECONDS,
             )
@@ -486,26 +538,27 @@ class CloudAuthService:
 
     def _authorize_url(
         self,
+        config: CloudAuthConfig,
         *,
         code_challenge: str,
         state: str,
         redirect_uri: str,
     ) -> str:
         params = {
-            "client_id": self.config.client_id,
+            "client_id": config.client_id,
             "response_type": "code",
             "code_challenge": code_challenge,
             "code_challenge_method": "S256",
             "redirect_uri": redirect_uri,
-            "scope": self.config.scope,
+            "scope": config.scope,
             "state": state,
         }
-        if self.config.audience:
+        if config.audience:
             # Without an audience, Auth0 issues an opaque access token for the
             # /userinfo endpoint only, which is all the login flow itself needs.
-            params["audience"] = self.config.audience
+            params["audience"] = config.audience
 
-        return f"{self.config.authorize_url}?{urlencode(params)}"
+        return f"{config.authorize_url}?{urlencode(params)}"
 
     def _redirect_uri(self, port: int) -> str:
         return f"http://{self.config.callback_host}:{port}{self.config.callback_path}"
@@ -571,28 +624,15 @@ class CloudAuthService:
 
         return server.result
 
-    def _exchange_code(
+    def _token_request(
         self,
-        *,
-        code: str,
-        code_verifier: str,
-        redirect_uri: str,
-    ) -> Credentials:
-        data = self._token_request(
-            {
-                "grant_type": "authorization_code",
-                "client_id": self.config.client_id,
-                "code": code,
-                "code_verifier": code_verifier,
-                "redirect_uri": redirect_uri,
-            },
-        )
-        return Credentials.from_token_response(data)
-
-    def _token_request(self, payload: dict[str, str]) -> dict[str, t.Any]:
+        config: CloudAuthConfig,
+        payload: dict[str, str],
+    ) -> dict[str, t.Any]:
         """Call the Auth0 token endpoint.
 
         Args:
+            config: The configuration of the deployment to log in to.
             payload: The form body to send.
 
         Returns:
@@ -601,26 +641,28 @@ class CloudAuthService:
         Raises:
             CloudAuthenticationError: If the request failed.
         """
-        if self.config.client_secret:
+        if config.client_secret:
             # Auth0 requires client authentication for a confidential client,
             # in addition to the PKCE code verifier.
-            payload = {**payload, "client_secret": self.config.client_secret}
+            payload = {**payload, "client_secret": config.client_secret}
 
         try:
             response = self.session.post(
-                self.config.token_url,
+                config.token_url,
                 data=payload,
                 headers={"Content-Type": "application/x-www-form-urlencoded"},
                 timeout=REQUEST_TIMEOUT_SECONDS,
+                # Some redirects repeat the request, and the code or token in it.
+                allow_redirects=False,
             )
         except requests.RequestException as err:
             reason = (
                 "Unable to reach Meltano Cloud authentication at "
-                f"{self.config.token_url}: {err}"
+                f"{config.token_url}: {err}"
             )
             raise CloudAuthenticationError(reason) from err
 
-        if not response.ok:
+        if not response.ok or response.is_redirect:
             raise CloudAuthenticationError(self._token_error_reason(response))
 
         try:
@@ -644,23 +686,26 @@ class CloudAuthService:
         suffix = f": {details}" if details else ""
         return f"Meltano Cloud authentication failed{suffix}"
 
-    def _revoke(self, refresh_token: str) -> None:
+    def _revoke(self, refresh_token: str, api_url: str | None) -> None:
         """Revoke a refresh token, ignoring any failure.
 
         Args:
             refresh_token: The refresh token to revoke.
+            api_url: The deployment that the token is for.
         """
         try:
-            payload = {"client_id": self.config.client_id, "token": refresh_token}
-            if self.config.client_secret:
-                payload["client_secret"] = self.config.client_secret
+            config = self._config_for(api_url)
+            payload = {"client_id": config.client_id, "token": refresh_token}
+            if config.client_secret:
+                payload["client_secret"] = config.client_secret
 
             self.session.post(
-                self.config.revoke_url,
+                config.revoke_url,
                 data=payload,
                 timeout=REQUEST_TIMEOUT_SECONDS,
+                allow_redirects=False,
             )
-        except requests.RequestException as err:
+        except (CloudDiscoveryError, requests.RequestException) as err:
             # The local session is cleared either way, so a failure to revoke
             # the token should not fail the logout.
             logger.debug("Unable to revoke Meltano Cloud refresh token", error=str(err))

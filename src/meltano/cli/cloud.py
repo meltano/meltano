@@ -36,6 +36,7 @@ from meltano.core.cloud.client_credentials import (
 )
 from meltano.core.cloud.error import (
     CloudApiClientIncompleteError,
+    CloudDiscoveryError,
     CloudWorkspaceNotSetError,
 )
 from meltano.core.cloud.pipelines_service import CloudPipelinesService
@@ -167,6 +168,7 @@ def logout(*, web: bool) -> None:
     Revokes the stored session and deletes it from this machine.
     """
     service = CloudAuthService()
+    credentials = service.store.get()
     logged_out = service.logout()
 
     # A mistake in the variables must not prevent a logout.
@@ -184,11 +186,23 @@ def logout(*, web: bool) -> None:
         click.echo("Not logged in to Meltano Cloud.")
         return
 
-    if web:
-        logout_url = service.browser_logout_url()
-        if not webbrowser.open_new_tab(logout_url):
-            click.echo("Visit the following link to complete logging out:")
-            click.secho(logout_url, fg="green")
+    # An API client has no browser session.
+    if web and not (credentials and credentials.client_id):
+        try:
+            logout_url = service.browser_logout_url(
+                credentials.api_url if credentials else None,
+            )
+        except CloudDiscoveryError as err:
+            # The stored session is already gone, so this is not a failure.
+            click.secho(
+                f"Your browser session was not ended. {err}",
+                fg="yellow",
+                err=True,
+            )
+        else:
+            if not webbrowser.open_new_tab(logout_url):
+                click.echo("Visit the following link to complete logging out:")
+                click.secho(logout_url, fg="green")
 
     click.secho("Successfully logged out of Meltano Cloud.", fg="green")
 

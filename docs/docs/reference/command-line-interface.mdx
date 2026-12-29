@@ -373,17 +373,20 @@ cloud:
 
 #### Using another Meltano Cloud deployment
 
-Set the `MELTANO_CLOUD_API_URL` environment variable to send requests to a Meltano Cloud deployment other than the default, `https://app.meltano.com/api`:
+Set the `MELTANO_CLOUD_API_URL` environment variable to log in and send requests to a Meltano Cloud deployment other than the default, `https://app.meltano.com/api`:
 
 ```bash
 export MELTANO_CLOUD_API_URL=https://cloud.example.com/api
+meltano cloud auth login
 ```
 
-It applies to `meltano cloud pipelines` and, while you are logged in, to the plugin definitions that Meltano reads from Meltano Cloud.
+Meltano asks the deployment which identity provider to log in with. The login fails if the deployment does not provide this information.
+
+It applies to `meltano cloud auth`, `meltano cloud pipelines` and, while you are logged in, to the plugin definitions that Meltano reads from Meltano Cloud.
 
 - Set it in your shell. Meltano ignores it in `meltano.yml` and `.env`, because your session token is sent to this address and a project must not be able to choose it.
 - The URL must start with `https://`, unless it is for `localhost`, and cannot have a query string or fragment.
-- It does not change where `meltano cloud auth login` logs in with a browser, so the deployment must accept the token in your stored session. Use `MELTANO_CLOUD_CREDENTIALS_PATH` to keep a separate session for each deployment. An [API client](#logging-in-without-a-browser) logs in to the deployment at this address instead.
+- A session is only used for the deployment that you logged in to. Logging in to another one replaces it, so use `MELTANO_CLOUD_CREDENTIALS_PATH` to keep a separate session for each deployment.
 
 ### `pipelines`
 
