@@ -93,8 +93,25 @@ class TestCommand:
         assert expanded_args == ["some", "args", "--flag", "", ""]
 
     def test_undefined_env_var_embedded(self) -> None:
-        with pytest.raises(UndefinedEnvVarError, match=r"'\$ENV_VAR_ARG'"):
-            Command.parse("some args --flag prefix$ENV_VAR_ARG").expanded_args(
-                name="cmd",
-                env={},
-            )
+        # An unset variable embedded in a larger argument keeps the
+        # historical silent expansion.
+        expanded_args = Command.parse(
+            "some args --flag prefix$ENV_VAR_ARG",
+        ).expanded_args(
+            name="cmd",
+            env={},
+        )
+
+        assert expanded_args == ["some", "args", "--flag", "prefix"]
+
+    def test_undefined_env_var_partial_expansion(self) -> None:
+        expanded_args = Command.parse(
+            "some args --flag ${UNSET_ARG}${SUFFIX_ARG}",
+        ).expanded_args(
+            name="cmd",
+            env={
+                "SUFFIX_ARG": "suffix",
+            },
+        )
+
+        assert expanded_args == ["some", "args", "--flag", "suffix"]
