@@ -36,6 +36,60 @@ class CloudNotAuthenticatedError(MeltanoCloudError):
         )
 
 
+class CloudApiClientIncompleteError(MeltanoCloudError):
+    """Only half of the API client is configured."""
+
+    def __init__(self, *, present: str, missing: str) -> None:
+        """Create a new exception.
+
+        Args:
+            present: The environment variable that is set.
+            missing: The environment variable that is not set.
+        """
+        super().__init__(
+            f"'{present}' is set, but '{missing}' is not",
+            f"Set '{missing}' to log in to Meltano Cloud with an API client, or "
+            f"unset '{present}' to log in with your browser",
+        )
+
+
+class CloudApiClientRejectedError(CloudAuthenticationError):
+    """Meltano Cloud did not accept the API client."""
+
+    def __init__(self, client_id: str, details: str | None = None) -> None:
+        """Create a new exception.
+
+        Args:
+            client_id: The ID of the API client.
+            details: The explanation that the identity provider gave.
+        """
+        suffix = f": {details}" if details else ""
+        super().__init__(
+            f"Meltano Cloud did not accept the API client '{client_id}'{suffix}",
+            "Check the client ID and secret, that the API client still exists "
+            "under 'API Keys' in your personal settings in Meltano Cloud, and that "
+            "it belongs to the deployment you are using",
+        )
+
+
+class CloudDiscoveryError(CloudAuthenticationError):
+    """A deployment did not say how to authenticate with it."""
+
+    def __init__(self, url: str, reason: str) -> None:
+        """Create a new exception.
+
+        Args:
+            url: The URL of the metadata that could not be used.
+            reason: Why it could not be used.
+        """
+        super().__init__(
+            "Unable to find out how to log in to Meltano Cloud with an API client. "
+            f"The metadata at {url} cannot be used: {reason}",
+            "The client secret was not sent. Check that 'MELTANO_CLOUD_API_URL' is "
+            "the API address of a Meltano Cloud deployment that supports this",
+        )
+
+
 class CallbackServerError(MeltanoCloudError):
     """The local OAuth callback server could not be started."""
 

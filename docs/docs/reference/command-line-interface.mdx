@@ -301,6 +301,41 @@ meltano cloud auth logout --web
 meltano cloud auth status --offline || meltano cloud auth login
 ```
 
+#### Logging in without a browser
+
+To use Meltano Cloud where nobody can complete a browser login, such as in CI, authenticate with an API client. To create one, open your personal settings in Meltano Cloud, go to [**API Keys**](/meltano-cloud/personal-settings#api-keys), and copy the client ID and secret. The API client has the same access as your user.
+
+Set both of these environment variables:
+
+| Environment variable          | Description                   |
+| ----------------------------- | ----------------------------- |
+| `MELTANO_CLOUD_CLIENT_ID`     | The ID of the API client.     |
+| `MELTANO_CLOUD_CLIENT_SECRET` | The secret of the API client. |
+
+`meltano cloud` commands then authenticate as the API client, so you do not have to log in first. For example, in GitHub Actions:
+
+```yaml
+jobs:
+  pipelines:
+    runs-on: ubuntu-latest
+    env:
+      MELTANO_CLOUD_API_URL: https://cloud.example.com/api
+      MELTANO_CLOUD_CLIENT_ID: ${{ secrets.MELTANO_CLOUD_CLIENT_ID }}
+      MELTANO_CLOUD_CLIENT_SECRET: ${{ secrets.MELTANO_CLOUD_CLIENT_SECRET }}
+    steps:
+      - run: pipx install meltano
+      - run: meltano cloud pipelines list --workspace e8e23b01-1eca-4021-a054-dc653756b4cd
+```
+
+- Set the variables in your shell or CI system. Meltano ignores them in `meltano.yml` and `.env`, and there is no command-line option for the secret.
+- They take priority over a stored session. If only one is set, the command fails and names the other.
+- Each command requests a new access token. To reuse one token for several commands, run `meltano cloud auth login` first, which stores the token but never the secret. This replaces any session that you already have stored.
+- Meltano requests a new token when the old one expires.
+- `meltano cloud auth logout` deletes the stored token, but commands still authenticate while the variables are set.
+- Plugin definitions are read from Meltano Cloud as well. If the API client cannot be used for that, Meltano logs a warning and continues as if you were logged out.
+
+Meltano asks the deployment in [`MELTANO_CLOUD_API_URL`](#using-another-meltano-cloud-deployment) which identity provider to use, and only sends the secret there. The command fails if the deployment does not provide this information.
+
 #### Where the session is stored
 
 Your session is written to a `cloud/credentials.json` file in the Meltano user configuration directory, which is platform specific:
@@ -348,11 +383,11 @@ It applies to `meltano cloud pipelines` and, while you are logged in, to the plu
 
 - Set it in your shell. Meltano ignores it in `meltano.yml` and `.env`, because your session token is sent to this address and a project must not be able to choose it.
 - The URL must start with `https://`, unless it is for `localhost`, and cannot have a query string or fragment.
-- It does not change where `meltano cloud auth login` logs in, so the deployment must accept the token in your stored session. Use `MELTANO_CLOUD_CREDENTIALS_PATH` to keep a separate session for each deployment.
+- It does not change where `meltano cloud auth login` logs in with a browser, so the deployment must accept the token in your stored session. Use `MELTANO_CLOUD_CREDENTIALS_PATH` to keep a separate session for each deployment. An [API client](#logging-in-without-a-browser) logs in to the deployment at this address instead.
 
 ### `pipelines`
 
-The `pipelines` subcommand shows the pipelines in a Meltano Cloud workspace, and the jobs in your project that they correspond to. [Log in](#auth) first.
+The `pipelines` subcommand shows the pipelines in a Meltano Cloud workspace, and the jobs in your project that they correspond to. [Log in](#auth) first, or [set an API client](#logging-in-without-a-browser).
 
 #### How to use
 

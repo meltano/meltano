@@ -48,6 +48,28 @@ LOGOUT_LINK = "https://link.meltano.com/logout"
 LOGIN_TIMEOUT_SECONDS = 300.0
 
 
+def is_secure_url(url: str) -> bool:
+    """Whether a token or secret can safely be sent to a URL.
+
+    Args:
+        url: The URL to check.
+
+    Returns:
+        Whether the URL is well formed, uses HTTPS unless it is for this
+        machine, and has no query or fragment.
+    """
+    try:
+        parsed = urlparse(url)
+        hostname = parsed.hostname
+        _ = parsed.port  # Only validated when it is read.
+    except ValueError:
+        return False
+
+    is_loopback = hostname in {"localhost", "127.0.0.1", "::1"}
+    is_secure = parsed.scheme == "https" or (parsed.scheme == "http" and is_loopback)
+    return bool(hostname) and is_secure and "?" not in url and "#" not in url
+
+
 def cloud_api_url() -> str:
     """Get the root URL of the Meltano Cloud API.
 
@@ -65,17 +87,8 @@ def cloud_api_url() -> str:
     if not (url := os.environ.get(CLOUD_API_URL_ENV_VAR)):
         return CLOUD_API_ROOT
 
-    try:
-        parsed = urlparse(url)
-        hostname = parsed.hostname
-        _ = parsed.port  # Only validated when it is read.
-    except ValueError as err:
-        raise CloudApiUrlError(CLOUD_API_URL_ENV_VAR, url) from err
-
-    is_loopback = hostname in {"localhost", "127.0.0.1", "::1"}
-    is_secure = parsed.scheme == "https" or (parsed.scheme == "http" and is_loopback)
     # Paths are added to the end of the URL, so it cannot have a query or fragment.
-    if not hostname or not is_secure or "?" in url or "#" in url:
+    if not is_secure_url(url):
         raise CloudApiUrlError(CLOUD_API_URL_ENV_VAR, url)
 
     return url.rstrip("/")

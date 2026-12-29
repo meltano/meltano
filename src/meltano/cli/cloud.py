@@ -5,6 +5,7 @@ from __future__ import annotations
 __lazy_modules__ = {
     "json",
     "meltano.core.cloud.auth",
+    "meltano.core.cloud.client_credentials",
     "meltano.core.cloud.credentials",
     "meltano.core.cloud.error",
     "meltano.core.cloud.pipelines_service",
@@ -18,6 +19,7 @@ __lazy_modules__ = {
 import json
 import typing as t
 import webbrowser
+from contextlib import suppress
 from dataclasses import asdict
 
 import click
@@ -28,7 +30,14 @@ from rich.text import Text
 
 from meltano.cli.utils import CliEnvironmentBehavior, InstrumentedCmd, InstrumentedGroup
 from meltano.core.cloud.auth import CloudAuthService
-from meltano.core.cloud.error import CloudWorkspaceNotSetError
+from meltano.core.cloud.client_credentials import (
+    CLIENT_ID_ENV_VAR,
+    CLIENT_SECRET_ENV_VAR,
+)
+from meltano.core.cloud.error import (
+    CloudApiClientIncompleteError,
+    CloudWorkspaceNotSetError,
+)
 from meltano.core.cloud.pipelines_service import CloudPipelinesService
 
 if t.TYPE_CHECKING:
@@ -87,8 +96,12 @@ def _describe(credentials: Credentials) -> str:
         credentials: The credentials to describe.
 
     Returns:
-        The user's email address, name, or subject claim.
+        The user's email address, name, or subject claim, or the ID of the API
+        client.
     """
+    if credentials.client_id:
+        return f"API client {credentials.client_id}"
+
     claims = credentials.claims
     return claims.get("email") or claims.get("name") or claims.get("sub") or "unknown"
 
@@ -111,10 +124,16 @@ def login(*, no_browser: bool, force: bool) -> None:
 
     Opens the Meltano Cloud login page in your browser, and stores the
     resulting session for use by other Meltano Cloud commands.
+
+    If MELTANO_CLOUD_CLIENT_ID and MELTANO_CLOUD_CLIENT_SECRET are set, logs in
+    as that API client instead, without a browser.
     """
     service = CloudAuthService()
+    client = service.api_client
 
-    if not force and (credentials := service.get_credentials()):
+    # Only a stored session counts as being logged in here, so do not request a
+    # token for an API client just to find out.
+    if not force and (credentials := service.get_credentials(refresh=client is None)):
         click.secho(
             f"Already logged in to Meltano Cloud as {_describe(credentials)}.",
             fg="green",
@@ -122,10 +141,13 @@ def login(*, no_browser: bool, force: bool) -> None:
         click.echo("Use '--force' to log in again.")
         return
 
-    credentials = service.login(
-        open_browser=not no_browser,
-        on_authorize_url=_echo_authorize_url,
-    )
+    if client:
+        credentials = service.login_with_api_client(client)
+    else:
+        credentials = service.login(
+            open_browser=not no_browser,
+            on_authorize_url=_echo_authorize_url,
+        )
     click.secho(
         f"Successfully logged in to Meltano Cloud as {_describe(credentials)}.",
         fg="green",
@@ -145,8 +167,20 @@ def logout(*, web: bool) -> None:
     Revokes the stored session and deletes it from this machine.
     """
     service = CloudAuthService()
+    logged_out = service.logout()
 
-    if not service.logout():
+    # A mistake in the variables must not prevent a logout.
+    with suppress(CloudApiClientIncompleteError):
+        if service.api_client:
+            click.secho(
+                f"'{CLIENT_ID_ENV_VAR}' and '{CLIENT_SECRET_ENV_VAR}' are set, so "
+                "other commands will still authenticate with Meltano Cloud. Unset "
+                "them to stop this.",
+                fg="yellow",
+                err=True,
+            )
+
+    if not logged_out:
         click.echo("Not logged in to Meltano Cloud.")
         return
 
@@ -169,7 +203,9 @@ def logout(*, web: bool) -> None:
 def status(*, offline: bool) -> None:
     """Show whether you are logged in to Meltano Cloud, and as whom."""
     service = CloudAuthService()
-    credentials = service.get_credentials()
+    credentials = service.get_credentials(
+        refresh=not offline or service.api_client is None,
+    )
 
     if credentials is None:
         click.secho("Not logged in to Meltano Cloud.", fg="yellow")
@@ -177,14 +213,19 @@ def status(*, offline: bool) -> None:
         raise click.exceptions.Exit(1)
 
     user = _describe(credentials)
-    if not offline:
+    # An API client has no user profile.
+    if not offline and not credentials.client_id:
         user_info = service.get_user_info(credentials)
         user = user_info.get("email") or user_info.get("name") or user
 
     click.secho(f"Logged in to Meltano Cloud as {user}.", fg="green")
     if credentials.expires_at:
         click.echo(f"Session expires at:\t{credentials.expires_at.isoformat()}")
-    click.echo(f"Credentials:\t\t{service.store.path}")
+    if credentials.client_id and credentials != service.store.get():
+        source = f"{CLIENT_ID_ENV_VAR} and {CLIENT_SECRET_ENV_VAR} (not stored)"
+    else:
+        source = str(service.store.path)
+    click.echo(f"Credentials:\t\t{source}")
 
 
 @cloud.group(

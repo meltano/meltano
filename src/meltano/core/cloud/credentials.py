@@ -56,6 +56,10 @@ class Credentials:
     id_token: str | None = None
     expires_at: datetime | None = None
     scope: str | None = None
+    # Only set for a session that belongs to an API client rather than a user,
+    # which is only valid for the deployment that it was requested for.
+    client_id: str | None = None
+    api_url: str | None = None
 
     @classmethod
     def from_token_response(
@@ -63,6 +67,8 @@ class Credentials:
         data: dict[str, t.Any],
         *,
         refresh_token: str | None = None,
+        client_id: str | None = None,
+        api_url: str | None = None,
     ) -> Credentials:
         """Create credentials from an Auth0 token endpoint response.
 
@@ -71,6 +77,8 @@ class Credentials:
             refresh_token: The refresh token to fall back to. Auth0 omits the
                 refresh token from refresh responses unless rotation is
                 enabled, in which case the previous one remains valid.
+            client_id: The API client that the token was issued to, if any.
+            api_url: The deployment that the API client's token is for.
 
         Returns:
             The credentials.
@@ -86,6 +94,8 @@ class Credentials:
             id_token=data.get("id_token"),
             expires_at=expires_at,
             scope=data.get("scope"),
+            client_id=client_id,
+            api_url=api_url,
         )
 
     @classmethod
@@ -118,6 +128,8 @@ class Credentials:
             id_token=data.get("id_token"),
             expires_at=expires_at,
             scope=data.get("scope"),
+            client_id=data.get("client_id"),
+            api_url=data.get("api_url"),
         )
 
     def to_dict(self) -> dict[str, t.Any]:
@@ -138,6 +150,10 @@ class Credentials:
             data["expires_at"] = self.expires_at.isoformat()
         if self.scope:
             data["scope"] = self.scope
+        if self.client_id:
+            data["client_id"] = self.client_id
+        if self.api_url:
+            data["api_url"] = self.api_url
         return data
 
     @property

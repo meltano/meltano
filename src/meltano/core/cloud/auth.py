@@ -5,6 +5,9 @@ Auth0, using a loopback redirect as described by RFC 8252 ("OAuth 2.0 for
 Native Apps"). The browser is sent to the Auth0 Universal Login page, and the
 resulting authorization code is caught by a short-lived HTTP server listening
 on the loopback interface.
+
+When an API client is set in the environment, it is used instead. See
+`meltano.core.cloud.client_credentials`.
 """
 
 from __future__ import annotations
@@ -24,7 +27,8 @@ from urllib.parse import parse_qs, urlencode, urlparse
 import requests
 import structlog
 
-from meltano.core.cloud.config import CloudAuthConfig
+from meltano.core.cloud.client_credentials import ApiClient, ClientCredentialsService
+from meltano.core.cloud.config import CloudAuthConfig, cloud_api_url
 from meltano.core.cloud.credentials import Credentials, CredentialsStore
 from meltano.core.cloud.error import (
     CallbackServerError,
@@ -183,6 +187,10 @@ class _CallbackHTTPServer(http.server.HTTPServer):
 class CloudAuthService:
     """Authenticates the Meltano CLI with Meltano Cloud."""
 
+    # One command can look up its session several times, each with a service of
+    # its own, and should not request a new token for each of them.
+    _api_client_sessions: t.ClassVar[dict[tuple[ApiClient, str], Credentials]] = {}
+
     def __init__(
         self,
         config: CloudAuthConfig | None = None,
@@ -266,6 +274,30 @@ class CloudAuthService:
         self.store.set(credentials)
         return credentials
 
+    @property
+    def api_client(self) -> ApiClient | None:
+        """The API client set in the environment, if any.
+
+        Setting one is an explicit choice, so it takes priority over a stored
+        session. It is read when it is needed, rather than when this service is
+        created, so that a mistake in it does not prevent a logout.
+        """
+        return ApiClient.from_env()
+
+    def login_with_api_client(self, client: ApiClient) -> Credentials:
+        """Log in to Meltano Cloud as an API client, without a browser.
+
+        Args:
+            client: The API client to log in as.
+
+        Returns:
+            The new credentials, which have been written to the store. They do
+            not include the client secret.
+        """
+        credentials = self._request_api_client_session(client, cloud_api_url())
+        self.store.set(credentials)
+        return credentials
+
     def logout(self, *, revoke: bool = True) -> bool:
         """Log out of Meltano Cloud.
 
@@ -301,14 +333,26 @@ class CloudAuthService:
         session whose access token is ready to be used, or `None` if the user
         is not logged in.
 
+        An API client set in the environment does not need a stored session: a
+        token is requested when there is none to reuse. Unlike a stored session
+        that cannot be renewed, an API client that cannot be used is an error.
+
         Args:
-            refresh: Whether to refresh an expired access token.
+            refresh: Whether to refresh an expired access token, or request one
+                for an API client.
 
         Returns:
             The credentials, or `None` if the user is not logged in.
         """
+        if client := self.api_client:
+            return self._get_api_client_session(client, request=refresh)
+
         credentials = self.store.get()
         if credentials is None:
+            return None
+
+        if credentials.client_id and credentials.api_url != cloud_api_url():
+            logger.debug("Meltano Cloud session is for another deployment")
             return None
 
         if not credentials.is_expired:
@@ -389,6 +433,56 @@ class CloudAuthService:
         except requests.RequestException as err:
             reason = f"Unable to fetch your Meltano Cloud profile: {err}"
             raise CloudAuthenticationError(reason) from err
+
+    def _get_api_client_session(
+        self,
+        client: ApiClient,
+        *,
+        request: bool,
+    ) -> Credentials | None:
+        """Get a session for an API client.
+
+        Args:
+            client: The API client.
+            request: Whether to request a token if there is none to reuse.
+
+        Returns:
+            The credentials, or `None` if there are none to reuse and `request`
+            is not set.
+        """
+        api_url = cloud_api_url()
+        stored = self.store.get()
+        is_stored = (
+            stored is not None
+            and stored.client_id == client.client_id
+            and stored.api_url == api_url
+        )
+        if is_stored and stored and not stored.is_expired:
+            return stored
+
+        if not request:
+            return None
+
+        cached = self._api_client_sessions.get((client, api_url))
+        if cached and not cached.is_expired:
+            return cached
+
+        credentials = self._request_api_client_session(client, api_url)
+        if is_stored:
+            # Only renew a session that a login stored. Storing any other would
+            # silently replace the user's own session.
+            self.store.set(credentials)
+        return credentials
+
+    def _request_api_client_session(
+        self,
+        client: ApiClient,
+        api_url: str,
+    ) -> Credentials:
+        service = ClientCredentialsService(api_url, self.session)
+        credentials = service.request_credentials(client)
+        self._api_client_sessions[client, api_url] = credentials
+        return credentials
 
     def _authorize_url(
         self,
