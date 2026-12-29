@@ -88,16 +88,23 @@ class Command(Canonical):
         """
         expanded = []
         for arg in shlex.split(self.args):
-            try:
-                expanded.append(
+            value = expand_env_vars(arg, env)
+            if not value:
+                # An empty result is only an error when it comes from an
+                # unset variable; a literal "" or a defined-but-empty
+                # variable is a legitimate empty argument. An unset
+                # variable embedded in a larger argument keeps the
+                # historical silent expansion, since the result is
+                # non-empty and never reaches this check.
+                try:
                     expand_env_vars(
                         arg,
                         env,
                         if_missing=EnvVarMissingBehavior.raise_exception,
-                    ),
-                )
-            except EnvironmentVariableNotSetError as err:  # noqa: PERF203
-                raise UndefinedEnvVarError(name, f"${err.env_var}") from None
+                    )
+                except EnvironmentVariableNotSetError as err:
+                    raise UndefinedEnvVarError(name, f"${err.env_var}") from None
+            expanded.append(value)
 
         return expanded
 
