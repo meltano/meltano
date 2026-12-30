@@ -41,14 +41,13 @@ def is_valid_cron(expression: str) -> bool:
     Returns:
         True if the expression is valid, False otherwise
     """
-    expr = expression.strip().lower()
     return (
         # croniter also accepts 6 and 7 fields (seconds and years)
         # TODO: Consider supporting seconds and year fields
-        len(expr.split()) == 5
+        len(expression.split()) == 5
         # croniter also accepts "R" as a random value, e.g. "R * * * *"
-        and not re.search(r"\br", expr)
-        and croniter.is_valid(expr)
+        and not re.search(r"\br", expression, re.IGNORECASE)
+        and croniter.is_valid(expression)
     )
 
 

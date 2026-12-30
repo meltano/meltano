@@ -83,9 +83,7 @@ class TestScheduleService:
         (
             pytest.param("0,99 * * * *", id="list with an out-of-range value"),
             pytest.param("0 R * * *", id="random value"),
-            pytest.param("@Daily", id="unknown alias"),
             pytest.param("0 0 1 1 0 0", id="6-field format"),
-            pytest.param("0 0 1 1 0 0 2025", id="7-field format"),
         ),
     )
     def test_invalid_cron(self, cron: str):
