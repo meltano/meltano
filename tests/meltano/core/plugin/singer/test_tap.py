@@ -14,6 +14,7 @@ from unittest.mock import AsyncMock
 import anyio
 import pytest
 import structlog
+from structlog.testing import capture_logs
 
 from meltano.core.job import Job, Payload
 from meltano.core.plugin import PluginType
@@ -103,6 +104,100 @@ class TestSingerTap:
                 "--state",
                 invoker.files["state"],
             ]
+
+    @pytest.mark.asyncio
+    @pytest.mark.parametrize(
+        ("capabilities", "expected_flag", "expect_warning"),
+        (
+            pytest.param(
+                ["discover", "catalog", "state"],
+                "--catalog",
+                False,
+                id="catalog_only",
+            ),
+            pytest.param(
+                ["discover", "properties", "state"],
+                "--properties",
+                False,
+                id="properties_only",
+            ),
+            pytest.param(
+                ["discover", "catalog", "properties", "state"],
+                "--catalog",
+                True,
+                id="catalog_and_properties",
+            ),
+        ),
+    )
+    async def test_exec_args_catalog_capabilities(
+        self,
+        subject: SingerTap,
+        session,
+        plugin_invoker_factory: Callable[[ProjectPlugin], PluginInvoker],
+        monkeypatch: pytest.MonkeyPatch,
+        capabilities: list[str],
+        expected_flag: str,
+        expect_warning: bool,  # noqa: FBT001
+    ) -> None:
+        monkeypatch.setattr(subject, "capabilities", capabilities)
+        invoker = plugin_invoker_factory(subject)
+        async with invoker.prepared(session):
+            invoker.files["catalog"].unlink(missing_ok=True)
+            invoker.files["state"].unlink(missing_ok=True)
+            invoker.files["catalog"].write_text("...")
+            with capture_logs() as logs:
+                args = subject.exec_args(invoker)
+
+        assert args == [
+            "--config",
+            invoker.files["config"],
+            expected_flag,
+            invoker.files["catalog"],
+        ]
+
+        conflict_warnings = [
+            entry["event"]
+            for entry in logs
+            if entry.get("log_level") == "warning"
+            and "catalog" in entry["event"]
+            and "properties" in entry["event"]
+        ]
+        if expect_warning:
+            assert len(conflict_warnings) == 1
+            warning = conflict_warnings[0]
+            assert subject.name in warning
+            assert "--catalog" in warning
+            assert "--properties" in warning
+        else:
+            assert conflict_warnings == []
+
+    @pytest.mark.asyncio
+    async def test_exec_args_both_catalog_capabilities_without_catalog_file(
+        self,
+        subject: SingerTap,
+        session,
+        plugin_invoker_factory: Callable[[ProjectPlugin], PluginInvoker],
+        monkeypatch: pytest.MonkeyPatch,
+    ) -> None:
+        monkeypatch.setattr(
+            subject,
+            "capabilities",
+            ["discover", "catalog", "properties", "state"],
+        )
+        invoker = plugin_invoker_factory(subject)
+        async with invoker.prepared(session):
+            invoker.files["catalog"].unlink(missing_ok=True)
+            invoker.files["state"].unlink(missing_ok=True)
+            with capture_logs() as logs:
+                args = subject.exec_args(invoker)
+
+        assert args == ["--config", invoker.files["config"]]
+        assert not any(
+            entry.get("log_level") == "warning"
+            and "catalog" in entry["event"]
+            and "properties" in entry["event"]
+            for entry in logs
+        )
 
     @pytest.mark.asyncio
     async def test_cleanup(

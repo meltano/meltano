@@ -181,6 +181,18 @@ class SingerTap(SingerPlugin):
 
         catalog_path = plugin_invoker.files["catalog"]
         if file_has_data(catalog_path):
+            if (
+                "catalog" in plugin_invoker.capabilities
+                and "properties" in plugin_invoker.capabilities
+            ):
+                warning = (
+                    f"Extractor '{self.name}' advertises both the `catalog` "
+                    "and `properties` capabilities, which are mutually "
+                    "exclusive. Meltano will pass `--catalog`. If this tap "
+                    "only supports `--properties`, remove `catalog` from its "
+                    "capabilities."
+                )
+                logger.warning(warning)
             if "catalog" in plugin_invoker.capabilities:
                 args += ["--catalog", catalog_path]
             elif "properties" in plugin_invoker.capabilities:
