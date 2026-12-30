@@ -344,11 +344,66 @@ Set the `MELTANO_CLOUD_API_URL` environment variable to send requests to a Melta
 export MELTANO_CLOUD_API_URL=https://cloud.example.com/api
 ```
 
-It applies to `meltano cloud pipelines` and, while you are logged in, to the plugin definitions that Meltano reads from Meltano Cloud.
+It applies to `meltano cloud workspaces`, `meltano cloud pipelines` and, while you are logged in, to the plugin definitions that Meltano reads from Meltano Cloud.
 
 - Set it in your shell. Meltano ignores it in `meltano.yml` and `.env`, because your session token is sent to this address and a project must not be able to choose it.
 - The URL must start with `https://`, unless it is for `localhost`, and cannot have a query string or fragment.
 - It does not change where `meltano cloud auth login` logs in, so the deployment must accept the token in your stored session. Use `MELTANO_CLOUD_CREDENTIALS_PATH` to keep a separate session for each deployment.
+
+### `workspaces`
+
+The `workspaces` subcommand shows the Meltano Cloud workspaces that you can access, with their IDs. [Log in](#auth) first.
+
+#### How to use
+
+```bash
+# List the workspaces, inside or outside a Meltano project
+meltano cloud workspaces list
+
+# List the workspaces as JSON
+meltano cloud workspaces list --format json
+
+# Connect the project to one of them
+meltano config set meltano cloud.workspace_id 0b6f3c1e-5d0a-4c55-9a53-2f1f0c7f6a11
+```
+
+#### Parameters
+
+- `--format <table|json>`: choose a table for reading, or JSON for scripts. The default is `table`.
+
+#### Examples
+
+```console
+$ meltano cloud workspaces list
+NAME          ACTIVE   ID
+───────────────────────────────────────────────────────────
+Analytics     *        0b6f3c1e-5d0a-4c55-9a53-2f1f0c7f6a11
+Development            7c2d9e84-1b7e-4f0e-8a46-93d5b1e0c222
+```
+
+JSON output has the same fields:
+
+```console
+$ meltano cloud workspaces list --format json
+[
+  {
+    "id": "0b6f3c1e-5d0a-4c55-9a53-2f1f0c7f6a11",
+    "name": "Analytics",
+    "active": true
+  },
+  {
+    "id": "7c2d9e84-1b7e-4f0e-8a46-93d5b1e0c222",
+    "name": "Development",
+    "active": false
+  }
+]
+```
+
+#### The active workspace
+
+The active workspace is the one that [`cloud.workspace_id`](/reference/settings#cloud-workspace-id) is set to. [`meltano cloud pipelines list`](#pipelines) uses it when you do not pass `--workspace`. Outside a Meltano project, set it with the `MELTANO_CLOUD_WORKSPACE_ID` environment variable.
+
+The setting only changes which workspace is marked, not which are listed. No workspace is marked if the setting is not set, is not a valid ID, or is the ID of a workspace that you cannot access.
 
 ### `pipelines`
 
@@ -367,7 +422,7 @@ meltano cloud pipelines list --workspace e8e23b01-1eca-4021-a054-dc653756b4cd
 meltano cloud pipelines list --format json
 ```
 
-Set [`cloud.workspace_id`](/reference/settings#cloud-workspace-id) to connect a project to a workspace. If you do not set it or pass `--workspace`, the command fails and lists the workspaces that you can access, with their IDs.
+Set [`cloud.workspace_id`](/reference/settings#cloud-workspace-id) to connect a project to a workspace. If you do not set it or pass `--workspace`, the command fails and lists the workspaces that you can access, with their IDs. You can also list them with [`meltano cloud workspaces list`](#workspaces).
 
 #### Parameters
 

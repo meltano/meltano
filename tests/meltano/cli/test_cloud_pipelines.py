@@ -2,18 +2,13 @@ from __future__ import annotations
 
 import json
 import typing as t
-from functools import partial
 from urllib.parse import parse_qs, urlparse
 
-import click
 import pytest
 import requests
-import requests_mock
 
+from fixtures.cloud import API_URL, WORKSPACE_ID, page, rows
 from meltano.cli import cli
-from meltano.core.cloud import pipelines_service
-from meltano.core.cloud.client import CloudClient
-from meltano.core.cloud.credentials import Credentials, CredentialsStore
 from meltano.core.cloud.error import (
     CloudApiError,
     CloudNotAuthenticatedError,
@@ -27,14 +22,15 @@ from meltano.core.task_sets_service import TaskSetsService
 if t.TYPE_CHECKING:
     from pathlib import Path
 
-    from click.testing import CliRunner, Result
+    import requests_mock
+    from click.testing import CliRunner
 
     from meltano.core.project import Project
 
-API_URL = "https://cloud.example.com/api"
-WORKSPACE_ID = "e8e23b01-1eca-4021-a054-dc653756b4cd"
 OTHER_WORKSPACE_ID = "11111111-1eca-4021-a054-dc653756b4cd"
 COMMAND = ("cloud", "pipelines", "list")
+
+pytestmark = pytest.mark.usefixtures("cloud_env")
 
 
 def pipelines_url(workspace_id: str = WORKSPACE_ID) -> str:
@@ -51,61 +47,6 @@ def pipeline(name: str, **kwargs: t.Any) -> dict[str, t.Any]:
         "properties": {"TAP_PASSWORD": "hunter2"},
         **kwargs,
     }
-
-
-def page(
-    relation: str,
-    *items: dict,
-    total_items: int | None = None,
-    total_pages: int = 1,
-) -> dict[str, t.Any]:
-    total_items = len(items) if total_items is None else total_items
-    data: dict[str, t.Any] = {
-        "page": {"totalElements": total_items, "totalPages": total_pages},
-    }
-    if items:
-        data["_embedded"] = {relation: list(items)}
-    return data
-
-
-@pytest.fixture
-def credentials_path(tmp_path: Path) -> Path:
-    return tmp_path / "creds.json"
-
-
-@pytest.fixture(autouse=True)
-def cloud_env(monkeypatch: pytest.MonkeyPatch, credentials_path: Path) -> None:
-    """Log in with a throwaway session, away from the real one."""
-    monkeypatch.setenv("MELTANO_CLOUD_CREDENTIALS_PATH", str(credentials_path))
-    monkeypatch.setenv("MELTANO_CLOUD_API_URL", API_URL)
-    monkeypatch.setenv("MELTANO_SNOWPLOW_COLLECTOR_ENDPOINTS", "[]")
-    monkeypatch.delenv("MELTANO_CLOUD_WORKSPACE_ID", raising=False)
-    CredentialsStore(credentials_path).set(Credentials(access_token="at"))
-
-
-@pytest.fixture
-def api(monkeypatch: pytest.MonkeyPatch) -> t.Iterator[requests_mock.Mocker]:
-    # Mock only the client's own session. Other tests can leave telemetry being
-    # sent in the background, which a global mock would intercept.
-    session = requests.Session()
-    monkeypatch.setattr(
-        pipelines_service,
-        "CloudClient",
-        partial(CloudClient, session=session),
-    )
-    with requests_mock.Mocker(session=session) as mocker:
-        yield mocker
-
-
-@pytest.fixture
-def outside_project(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> None:
-    monkeypatch.chdir(tmp_path)
-
-
-def rows(result: Result) -> dict[str, list[str]]:
-    # Rich styles the output where color is forced, as it is in CI.
-    lines = [line.split() for line in click.unstyle(result.stdout).splitlines()]
-    return {line[0]: line for line in lines if line}
 
 
 class TestCloudPipelinesList:
@@ -276,6 +217,7 @@ class TestCloudPipelinesList:
         assert isinstance(result.exception, CloudWorkspaceNotSetError)
         assert "Squared [prod]" in result.stderr
         assert WORKSPACE_ID in result.stderr
+        assert not result.stdout
 
     @pytest.mark.usefixtures("outside_project")
     def test_no_workspaces_to_choose_from(
@@ -350,6 +292,7 @@ class TestCloudPipelinesListErrors:
         monkeypatch.setenv("MELTANO_CLOUD_WORKSPACE_ID", WORKSPACE_ID)
         result = cli_runner.invoke(cli, (*COMMAND, "--workspace", workspace_id))
         assert isinstance(result.exception, CloudWorkspaceIdError)
+        assert "meltano cloud workspaces list" in str(result.exception)
         assert not api.called
 
     @pytest.mark.parametrize(
