@@ -270,10 +270,7 @@ class SingerTap(SingerPlugin):
         state_path.unlink(missing_ok=True)
 
         elt_context = plugin_invoker.context
-        state_id = elt_context.state_id if elt_context else None
-        if not state_id and elt_context and elt_context.job:
-            state_id = elt_context.job.job_name
-        if not elt_context or not state_id:
+        if not elt_context or not elt_context.state_id:
             # Running outside pipeline context: incremental state could not be loaded
             return
 
@@ -302,7 +299,7 @@ class SingerTap(SingerPlugin):
         state = await self.get_singer_state(
             project=elt_context.project,
             session=elt_context.session,  # ty:ignore[invalid-argument-type]
-            job_name=state_id,
+            job_name=elt_context.state_id,
             loader=elt_context.loader,
         )
         elt_context.initial_state = state  # type: ignore[union-attr]  # ty:ignore[invalid-assignment]

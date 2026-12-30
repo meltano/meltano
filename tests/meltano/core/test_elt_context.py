@@ -4,6 +4,7 @@ import os
 
 import pytest
 
+from meltano.core.job import Job
 from meltano.core.plugin import PluginType, Variant
 from meltano.core.project_plugins_service import PluginAlreadyAddedException
 
@@ -93,6 +94,12 @@ class TestELTContext:
             .with_select_filter(["entity", "!other_entity"])
             .context()
         )
+
+    def test_state_id(self, elt_context_builder) -> None:
+        assert elt_context_builder.context().state_id is None
+
+        job = Job(job_name="pytest_state_id")
+        assert elt_context_builder.with_job(job).context().state_id == job.job_name
 
     @pytest.mark.asyncio
     async def test_extractor(self, elt_context, session, tap) -> None:
