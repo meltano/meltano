@@ -31,7 +31,9 @@ CRON_INTERVALS: dict[str, str | None] = {
 
 
 def is_valid_cron(expression: str) -> bool:
-    """Check if a cron expression is valid.
+    """Check if a 5-field cron expression is valid.
+
+    Aliases such as `@daily` are not cron expressions, see `CRON_INTERVALS`.
 
     Args:
         expression: The cron expression to validate
@@ -40,18 +42,14 @@ def is_valid_cron(expression: str) -> bool:
         True if the expression is valid, False otherwise
     """
     expr = expression.strip().lower()
-    expr = CRON_INTERVALS.get(expr) or expr
-
-    # croniter also accepts 6 and 7 fields (seconds and years)
-    # TODO: Consider supporting seconds and year fields
-    if len(expr.split()) != 5:
-        return False
-
-    # croniter also accepts "R" as a random value, e.g. "R * * * *"
-    if re.search(r"\br", expr):
-        return False
-
-    return croniter.is_valid(expr)
+    return (
+        # croniter also accepts 6 and 7 fields (seconds and years)
+        # TODO: Consider supporting seconds and year fields
+        len(expr.split()) == 5
+        # croniter also accepts "R" as a random value, e.g. "R * * * *"
+        and not re.search(r"\br", expr)
+        and croniter.is_valid(expr)
+    )
 
 
 class Schedule(NameEq, Canonical):

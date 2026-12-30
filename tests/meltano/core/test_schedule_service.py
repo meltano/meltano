@@ -71,13 +71,6 @@ class TestScheduleService:
     @pytest.mark.parametrize(
         "cron",
         (
-            pytest.param("@yearly", id="yearly"),
-            pytest.param("@annually", id="annually"),
-            pytest.param("@monthly", id="monthly"),
-            pytest.param("@weekly", id="weekly"),
-            pytest.param("@daily", id="daily"),
-            pytest.param("@midnight", id="midnight"),
-            pytest.param("@hourly", id="hourly"),
             pytest.param("30 14 * * 1-5", id="2:30 PM weekdays"),
             pytest.param("0 0 * * fri-tue", id="every Friday through Tuesday"),
         ),
@@ -90,6 +83,7 @@ class TestScheduleService:
         (
             pytest.param("0,99 * * * *", id="list with an out-of-range value"),
             pytest.param("0 R * * *", id="random value"),
+            pytest.param("@Daily", id="unknown alias"),
             pytest.param("0 0 1 1 0 0", id="6-field format"),
             pytest.param("0 0 1 1 0 0 2025", id="7-field format"),
         ),
@@ -113,6 +107,8 @@ class TestScheduleService:
             "@weekly",
             "@monthly",
             "@yearly",
+            "@annually",
+            "@midnight",
         ]
 
         job_schedules = [
