@@ -115,7 +115,7 @@ def _is_valid_field(field: str, field_index: int, /) -> bool:
 
     # Split by commas for multiple values
     min_val, max_val = FIELD_RANGES[field_index]
-    return any(
+    return all(
         _is_valid_field_part(part, field_index, min_val, max_val)
         for part in field.split(",")
     )
@@ -129,6 +129,9 @@ def _is_valid_field_part(
     /,
 ) -> bool:
     """Validate a single part of a cron field."""
+    if part == "*":
+        return True
+
     # Handle step values (e.g., "*/2", "1-5/2")
     if "/" in part:
         base, step = part.split("/", 1)

@@ -92,6 +92,8 @@ class TestScheduleService:
             pytest.param("0 0 * * fri-tue", id="every Friday through Tuesday"),
             pytest.param("0 0 */3 * *", id="every 3 hours"),
             pytest.param("0 0 6-14/2 * *", id="every 2 hours from 6 AM to 2 PM"),
+            pytest.param("0 0 1,L * *", id="first and last day of month"),
+            pytest.param("*,5 * * * *", id="wildcard in a list"),
         ),
     )
     def test_valid_cron(self, cron: str):
@@ -104,6 +106,9 @@ class TestScheduleService:
             pytest.param("0 0 */x * *", id="invalid step"),
             pytest.param("0 0 * ? *", id="special character ? in other places"),
             pytest.param("0 a * * *", id="invalid hour part"),
+            pytest.param("0,99 * * * *", id="list with an out-of-range value"),
+            pytest.param("0 0 1,foo * *", id="list with an invalid character"),
+            pytest.param("0 0 1, * *", id="list with an empty value"),
             pytest.param("0 0 a-31 * *", id="invalid range parts (invalid character)"),
             pytest.param("0 0 -31 * *", id="invalid range parts (no start value)"),
             pytest.param("* * * ene-dic *", id="unknown month aliases"),
