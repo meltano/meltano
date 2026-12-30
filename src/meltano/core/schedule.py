@@ -46,7 +46,8 @@ def is_valid_cron(expression: str) -> bool:
         # TODO: Consider supporting seconds and year fields
         len(expression.split()) == 5
         # croniter also accepts "R" as a random value, e.g. "R * * * *"
-        and not re.search(r"\br", expression, re.IGNORECASE)
+        # `\b` avoids matching the "r" in "fri", "mar" and "apr"
+        and not re.search(r"\bR", expression, re.IGNORECASE)
         and croniter.is_valid(expression)
     )
 
