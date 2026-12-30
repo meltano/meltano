@@ -43,6 +43,9 @@ settings:
   description: URL where Meltano can find the Hub that lists all discoverable plugins.
 - name: hub_url_auth
   description: Value of the Authorization header sent when making requests to hub_url.
+- name: cloud.workspace_id
+  env_specific: true
+  description: ID of the Meltano Cloud workspace that the project is connected to.
 - name: elt.buffer_size
   kind: integer
   value: 104_857_600 # 100 MiB

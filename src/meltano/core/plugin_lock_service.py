@@ -9,7 +9,7 @@ from functools import cached_property, partial
 
 from structlog.stdlib import get_logger
 
-from meltano.core.cloud.config import CLOUD_API_ROOT
+from meltano.core.cloud.config import cloud_api_url
 from meltano.core.hub.client import MeltanoHubService
 from meltano.core.plugin.base import PluginDefinition, StandalonePlugin
 
@@ -282,7 +282,7 @@ class PluginLockService:
         return bool(
             # TODO: refactor this leaky call to be handled directly by CloudAuthService
             MeltanoHubService.cloud_credentials()
-            and self.project.hub_service.hub_api_url == CLOUD_API_ROOT,
+            and self.project.hub_service.hub_api_url == cloud_api_url(),
         )
 
     def has_update(self, plugin: ProjectPlugin) -> bool:

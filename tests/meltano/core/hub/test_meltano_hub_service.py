@@ -414,6 +414,19 @@ class TestMeltanoHubService:
         assert service.hub_api_url == CLOUD_API_ROOT
 
     @pytest.mark.usefixtures("_restore_hub_session_headers")
+    def test_hub_api_url_follows_the_cloud_api_url(
+        self,
+        project: Project,
+        monkeypatch: pytest.MonkeyPatch,
+    ) -> None:
+        # The session belongs to that deployment, so no other may receive it.
+        project.settings.unset("hub_url_auth")
+        monkeypatch.setenv("MELTANO_CLOUD_API_URL", "https://cloud.example.com/api")
+        _stub_cloud_credentials(monkeypatch, Credentials(access_token="s3cr3t"))
+        service = MeltanoHubService(project)
+        assert service.hub_api_url == "https://cloud.example.com/api"
+
+    @pytest.mark.usefixtures("_restore_hub_session_headers")
     def test_configured_hub_url_wins_over_cloud(
         self,
         project: Project,

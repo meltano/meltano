@@ -336,6 +336,91 @@ cloud:
     credentials_path: ~/.config/meltano/cloud/staging.json
 ```
 
+#### Using another Meltano Cloud deployment
+
+Set the `MELTANO_CLOUD_API_URL` environment variable to send requests to a Meltano Cloud deployment other than the default, `https://app.meltano.com/api`:
+
+```bash
+export MELTANO_CLOUD_API_URL=https://cloud.example.com/api
+```
+
+It applies to `meltano cloud pipelines` and, while you are logged in, to the plugin definitions that Meltano reads from Meltano Cloud.
+
+- Set it in your shell. Meltano ignores it in `meltano.yml` and `.env`, because your session token is sent to this address and a project must not be able to choose it.
+- The URL must start with `https://`, unless it is for `localhost`, and cannot have a query string or fragment.
+- It does not change where `meltano cloud auth login` logs in, so the deployment must accept the token in your stored session. Use `MELTANO_CLOUD_CREDENTIALS_PATH` to keep a separate session for each deployment.
+
+### `pipelines`
+
+The `pipelines` subcommand shows the pipelines in a Meltano Cloud workspace, and the jobs in your project that they correspond to. [Log in](#auth) first.
+
+#### How to use
+
+```bash
+# List the pipelines in the workspace that the project is connected to
+meltano cloud pipelines list
+
+# List the pipelines in another workspace, inside or outside a Meltano project
+meltano cloud pipelines list --workspace e8e23b01-1eca-4021-a054-dc653756b4cd
+
+# List the pipelines as JSON
+meltano cloud pipelines list --format json
+```
+
+Set [`cloud.workspace_id`](/reference/settings#cloud-workspace-id) to connect a project to a workspace. If you do not set it or pass `--workspace`, the command fails and lists the workspaces that you can access, with their IDs.
+
+#### Parameters
+
+- `--workspace <id>`: list the pipelines of this workspace instead of the one in `cloud.workspace_id`.
+- `--format <table|json>`: choose a table for reading, or JSON for scripts. The default is `table`.
+
+#### Examples
+
+```console
+$ meltano cloud pipelines list
+NAME        LABEL             STATUS   SCHEDULE    JOB
+────────────────────────────────────────────────────────────
+customers   Customers         READY    0 0 * * *   customers
+legacy      Legacy export     DRAFT    -           -
+orders      Orders (hourly)   READY    0 * * * *   orders
+```
+
+JSON output has the same fields and the pipeline ID. A field without a value is `null`:
+
+```console
+$ meltano cloud pipelines list --format json
+[
+  {
+    "id": "0b0c5b0e-6f0e-4b3a-9d59-0f6c1a4a7f11",
+    "name": "customers",
+    "label": "Customers",
+    "status": "READY",
+    "schedule": "0 0 * * *",
+    "job": "customers"
+  },
+  {
+    "id": "5f0a4d0c-93a1-4f0f-8a55-2c1f6d1b8e22",
+    "name": "legacy",
+    "label": "Legacy export",
+    "status": "DRAFT",
+    "schedule": null,
+    "job": null
+  }
+]
+```
+
+Neither format includes pipeline properties, because they can hold configuration values.
+
+#### How pipelines are matched to jobs
+
+A pipeline matches the [job](/reference/command-line-interface#job) in your project that has the same name. You can run that job locally with `meltano run <job>`.
+
+A pipeline has no matching job when:
+
+- your local copy of the project is out of date, or is on a branch without the job
+- the project does not define a job with the name of the pipeline
+- you run the command outside a Meltano project
+
 ## `compile`
 
 :::caution

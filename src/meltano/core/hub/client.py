@@ -20,7 +20,7 @@ from requests.adapters import HTTPAdapter
 from structlog.stdlib import get_logger
 from urllib3 import Retry
 
-from meltano.core.cloud.config import CLOUD_API_ROOT
+from meltano.core.cloud.config import cloud_api_url
 from meltano.core.config_service import builtin_settings
 from meltano.core.error import MeltanoError
 from meltano.core.hub.schema import IndexedPlugin, VariantRef
@@ -347,7 +347,7 @@ class MeltanoHubService(PluginRepository):
         # lists the plugins that Meltano supports, maintains and tests. A
         # project that points 'hub_url' at a Hub of its own keeps that one.
         if self.cloud_authenticated and not self.has_configured_hub:
-            return CLOUD_API_ROOT
+            return cloud_api_url()
 
         hub_url, _ = self._setting("hub_url")
         return f"{hub_url}/meltano/api/v1"

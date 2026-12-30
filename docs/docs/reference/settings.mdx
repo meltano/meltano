@@ -583,7 +583,7 @@ Where Meltano can find the Hub that lists all [discoverable plugins](/concepts/p
 
 The Hub is primarily used by [`meltano add`](/reference/command-line-interface#add) and [`meltano lock`](/reference/command-line-interface#lock). It is also used in cases where the full plugin definition is needed but no lock artifact is found.
 
-Once you log in with [`meltano cloud auth login`](/reference/command-line-interface#auth), Meltano reads the Hub that Meltano Cloud serves at `https://app.meltano.com/api`, which lists the plugins that Meltano supports, maintains and tests. Set `hub_url` to keep reading a Hub of your own instead.
+Once you log in with [`meltano cloud auth login`](/reference/command-line-interface#auth), Meltano reads the Hub that Meltano Cloud serves at `https://app.meltano.com/api`, which lists the plugins that Meltano supports, maintains and tests. The [`MELTANO_CLOUD_API_URL`](/reference/command-line-interface#using-another-meltano-cloud-deployment) environment variable changes that address. Set `hub_url` to keep reading a Hub of your own instead.
 
 #### How to use
 
@@ -669,6 +669,34 @@ meltano config set meltano auto_install false
 ```bash
 export MELTANO_AUTO_INSTALL=true
 export MELTANO_AUTO_INSTALL=false
+```
+
+  </TabItem>
+</Tabs>
+
+### <a name="cloud-workspace-id"></a>`cloud.workspace_id`
+
+- [Environment variable](/guide/configuration#configuring-settings): `MELTANO_CLOUD_WORKSPACE_ID`
+- Default: None
+
+The ID of the [Meltano Cloud](https://meltano.com/cloud) workspace that the project is connected to. It is used by [`meltano cloud pipelines list`](/reference/command-line-interface#pipelines).
+
+To find the ID, run `meltano cloud pipelines list` before you set it. The command lists the workspaces that you can access, with their IDs. The ID is also in the address of the workspace in the Meltano Cloud app.
+
+#### How to use
+
+<Tabs className="meltano-tabs" queryString="meltano-tabs">
+  <TabItem className="meltano-tab-content" value="meltano config" label="meltano config" default>
+
+```bash
+meltano config set meltano cloud.workspace_id e8e23b01-1eca-4021-a054-dc653756b4cd
+```
+
+  </TabItem>
+  <TabItem className="meltano-tab-content" value="env" label="env" default>
+
+```bash
+export MELTANO_CLOUD_WORKSPACE_ID=e8e23b01-1eca-4021-a054-dc653756b4cd
 ```
 
   </TabItem>
