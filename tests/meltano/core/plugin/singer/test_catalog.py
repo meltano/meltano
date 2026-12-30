@@ -1843,6 +1843,66 @@ class TestSchemaExecutor:
             },
         }
 
+    @pytest.mark.parametrize(
+        "pattern",
+        ("*_at", "created_*", "created?at", "created_[ab]t"),
+    )
+    def test_wildcard_position(self, pattern: str) -> None:
+        schema = {
+            "properties": {
+                "id": {"type": "integer"},
+                "created_at": {"type": "string"},
+            },
+        }
+        catalog = {"streams": [{"tap_stream_id": "users", "schema": schema}]}
+        payload = {"type": "string", "format": "date"}
+
+        visit(
+            catalog,
+            SchemaExecutor([SchemaRule("users", ["properties", pattern], payload)]),
+        )
+
+        assert schema["properties"] == {
+            "id": {"type": "integer"},
+            "created_at": payload,
+        }
+
+    def test_wildcard_creates_nested_property(self) -> None:
+        schema = {"properties": {"address_home": {}, "address_work": {}, "id": {}}}
+        catalog = {"streams": [{"tap_stream_id": "users", "schema": schema}]}
+        payload = {"type": "string"}
+
+        visit(
+            catalog,
+            SchemaExecutor(
+                [
+                    SchemaRule(
+                        "users",
+                        ["properties", "address_*", "properties", "zip"],
+                        payload,
+                    ),
+                ],
+            ),
+        )
+
+        assert schema["properties"] == {
+            "address_home": {"properties": {"zip": payload}},
+            "address_work": {"properties": {"zip": payload}},
+            "id": {},
+        }
+
+    @pytest.mark.parametrize("name", ("*starred", "active?"))
+    def test_wildcard_matches_name_with_wildcard_characters(self, name: str) -> None:
+        schema = {"properties": {name: {"type": "string"}}}
+        catalog = {"streams": [{"tap_stream_id": "users", "schema": schema}]}
+
+        visit(
+            catalog,
+            SchemaExecutor([SchemaRule("users", ["properties", "*"], {})]),
+        )
+
+        assert schema["properties"].keys() == {name}
+
 
 class TestListExecutor:
     @pytest.fixture
