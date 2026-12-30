@@ -34,6 +34,7 @@ dependencies = [
   "click>=8.3,<8.6",
   "click-default-group>=1.2.4,<2",
   "colorama>=0.4.4,<0.5; platform_system == 'Windows'",
+  "croniter>=5.0.1,<9",
   "dateparser>=1.2.1",
   "fasteners>=0.19,<0.21",
   "importlib-metadata>=5 ; python_version < '3.12'",
@@ -152,6 +153,7 @@ typing = [
   "importlib-metadata",  # TODO: Drop once the runtime dependency is dropped
   "mypy~=2.4.0",
   "ty==0.0.84",
+  "types-croniter>=5.0.1",
   "types-dateparser>=1.2.0.20250208",
   "types-jsonschema>=4.23.0.20240813,<5",
   "types-psutil>=7.0.0.20250218,<8",
