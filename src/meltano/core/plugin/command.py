@@ -9,7 +9,11 @@ import typing as t
 from meltano.core.behavior.canonical import Canonical
 from meltano.core.container.container_spec import ContainerSpec
 from meltano.core.error import Error
-from meltano.core.utils import expand_env_vars
+from meltano.core.utils import (
+    EnvironmentVariableNotSetError,
+    EnvVarMissingBehavior,
+    expand_env_vars,
+)
 
 if sys.version_info >= (3, 12):
     from typing import override  # noqa: ICN003
@@ -84,11 +88,23 @@ class Command(Canonical):
         """
         expanded = []
         for arg in shlex.split(self.args):
-            if value := expand_env_vars(arg, env):
-                expanded.append(value)
-
-            else:
-                raise UndefinedEnvVarError(name, arg)
+            value = expand_env_vars(arg, env)
+            if not value:
+                # An empty result is only an error when it comes from an
+                # unset variable; a literal "" or a defined-but-empty
+                # variable is a legitimate empty argument. An unset
+                # variable embedded in a larger argument keeps the
+                # historical silent expansion, since the result is
+                # non-empty and never reaches this check.
+                try:
+                    expand_env_vars(
+                        arg,
+                        env,
+                        if_missing=EnvVarMissingBehavior.raise_exception,
+                    )
+                except EnvironmentVariableNotSetError as err:
+                    raise UndefinedEnvVarError(name, f"${err.env_var}") from None
+            expanded.append(value)
 
         return expanded
 
