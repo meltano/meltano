@@ -13,6 +13,9 @@ from pathlib import Path
 
 import structlog
 
+if t.TYPE_CHECKING:
+    import requests
+
 logger = structlog.stdlib.get_logger(__name__)
 
 # Treat tokens that are about to expire as expired, so that a token is not
@@ -56,6 +59,11 @@ class Credentials:
     id_token: str | None = None
     expires_at: datetime | None = None
     scope: str | None = None
+    # Only set for a session that belongs to an API client rather than a user.
+    client_id: str | None = None
+    # The deployment that the session is for, and must only be sent to. Not set
+    # for a user's session with the default deployment.
+    api_url: str | None = None
 
     @classmethod
     def from_token_response(
@@ -63,6 +71,8 @@ class Credentials:
         data: dict[str, t.Any],
         *,
         refresh_token: str | None = None,
+        client_id: str | None = None,
+        api_url: str | None = None,
     ) -> Credentials:
         """Create credentials from an Auth0 token endpoint response.
 
@@ -71,12 +81,14 @@ class Credentials:
             refresh_token: The refresh token to fall back to. Auth0 omits the
                 refresh token from refresh responses unless rotation is
                 enabled, in which case the previous one remains valid.
+            client_id: The API client that the token was issued to, if any.
+            api_url: The deployment that the token is for, if not the default.
 
         Returns:
             The credentials.
         """
         expires_at = None
-        if expires_in := data.get("expires_in"):
+        if (expires_in := data.get("expires_in")) is not None:
             expires_at = datetime.now(tz=tz.utc) + timedelta(seconds=int(expires_in))
 
         return cls(
@@ -86,6 +98,8 @@ class Credentials:
             id_token=data.get("id_token"),
             expires_at=expires_at,
             scope=data.get("scope"),
+            client_id=client_id,
+            api_url=api_url,
         )
 
     @classmethod
@@ -118,6 +132,8 @@ class Credentials:
             id_token=data.get("id_token"),
             expires_at=expires_at,
             scope=data.get("scope"),
+            client_id=data.get("client_id"),
+            api_url=data.get("api_url"),
         )
 
     def to_dict(self) -> dict[str, t.Any]:
@@ -138,6 +154,10 @@ class Credentials:
             data["expires_at"] = self.expires_at.isoformat()
         if self.scope:
             data["scope"] = self.scope
+        if self.client_id:
+            data["client_id"] = self.client_id
+        if self.api_url:
+            data["api_url"] = self.api_url
         return data
 
     @property
@@ -169,10 +189,29 @@ class Credentials:
         refreshed = Credentials.from_token_response(
             data,
             refresh_token=self.refresh_token,
+            client_id=self.client_id,
+            api_url=self.api_url,
         )
         # Auth0 only returns an ID token when 'openid' was requested, which is
         # not the case for a refresh, so keep the one we already have.
         return replace(refreshed, id_token=refreshed.id_token or self.id_token)
+
+
+def token_error_details(response: requests.Response) -> str | None:
+    """Get the reason that a token endpoint gave for refusing a request.
+
+    Args:
+        response: The response from the token endpoint.
+
+    Returns:
+        The reason, or `None` if the response does not give one.
+    """
+    try:
+        body = response.json()
+        details = body.get("error_description") or body.get("error")
+    except (AttributeError, ValueError):
+        return None
+    return str(details) if details else None
 
 
 @dataclass(slots=True)

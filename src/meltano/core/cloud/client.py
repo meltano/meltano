@@ -8,8 +8,9 @@ from http import HTTPStatus
 import requests
 
 from meltano.core.cloud.auth import CloudAuthService
-from meltano.core.cloud.config import cloud_api_url
+from meltano.core.cloud.config import REQUEST_TIMEOUT_SECONDS, cloud_api_url
 from meltano.core.cloud.error import (
+    CloudApiClientRejectedError,
     CloudApiError,
     CloudNotAuthenticatedError,
     CloudWorkspaceNotFoundError,
@@ -17,9 +18,6 @@ from meltano.core.cloud.error import (
 
 if t.TYPE_CHECKING:
     from collections.abc import Iterator
-
-# How long to wait for the API to respond.
-REQUEST_TIMEOUT_SECONDS = 30
 
 # How many items to request at a time.
 PAGE_SIZE = 100
@@ -144,6 +142,7 @@ class CloudClient:
         Raises:
             CloudNotAuthenticatedError: If the user is not logged in, or the API
                 rejected the session.
+            CloudApiClientRejectedError: If the API rejected the API client.
             CloudApiError: If the request failed.
         """
         credentials = self.auth_service.require_credentials()
@@ -164,6 +163,8 @@ class CloudClient:
 
         status = response.status_code
         if status == HTTPStatus.UNAUTHORIZED:
+            if credentials.client_id:
+                raise CloudApiClientRejectedError(credentials.client_id)
             raise CloudNotAuthenticatedError
 
         # A firewall in front of the API answers with a web page.

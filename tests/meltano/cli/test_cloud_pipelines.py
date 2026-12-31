@@ -82,7 +82,9 @@ def cloud_env(monkeypatch: pytest.MonkeyPatch, credentials_path: Path) -> None:
     monkeypatch.setenv("MELTANO_CLOUD_API_URL", API_URL)
     monkeypatch.setenv("MELTANO_SNOWPLOW_COLLECTOR_ENDPOINTS", "[]")
     monkeypatch.delenv("MELTANO_CLOUD_WORKSPACE_ID", raising=False)
-    CredentialsStore(credentials_path).set(Credentials(access_token="at"))
+    CredentialsStore(credentials_path).set(
+        Credentials(access_token="at", api_url=API_URL),
+    )
 
 
 @pytest.fixture

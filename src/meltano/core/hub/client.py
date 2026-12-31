@@ -368,12 +368,18 @@ class MeltanoHubService(PluginRepository):
         # Imported here so that fetching a plugin definition does not pay for
         # the login flow's HTTP server and browser launcher.
         from meltano.core.cloud.auth import CloudAuthService
+        from meltano.core.cloud.error import MeltanoCloudError
         from meltano.core.user_config import UserConfigReadError
 
         # A user configuration file that cannot be read must not stop a plugin
         # being added, so treat it as being logged out.
         with suppress(UserConfigReadError):
-            return CloudAuthService().get_credentials()
+            try:
+                return CloudAuthService().get_credentials()
+            except MeltanoCloudError as err:
+                # Neither may an API client that cannot be used, but the user
+                # chose to use it, so say why it was not.
+                logger.warning("Not using Meltano Cloud: %s", err)
 
         return None
 

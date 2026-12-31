@@ -5,6 +5,21 @@ from __future__ import annotations
 from meltano.core.error import MeltanoError
 
 
+def _escape_control_characters(text: str) -> str:
+    """Escape the characters that could change how a terminal shows a message.
+
+    Args:
+        text: The text, some of which may come from a server.
+
+    Returns:
+        The text, with every character that is not printable escaped.
+    """
+    return "".join(
+        char if char.isprintable() else char.encode("unicode_escape").decode()
+        for char in text
+    )
+
+
 class MeltanoCloudError(MeltanoError):
     """Base class for all Meltano Cloud errors."""
 
@@ -19,9 +34,12 @@ class CloudAuthenticationError(MeltanoCloudError):
             reason: A short explanation of the failure.
             instruction: A short instruction on how to fix the failure.
         """
+        # Either can repeat what an identity provider or a deployment said.
         super().__init__(
-            reason,
-            instruction or "Run 'meltano cloud auth login' to try again",
+            _escape_control_characters(reason),
+            _escape_control_characters(
+                instruction or "Run 'meltano cloud auth login' to try again",
+            ),
         )
 
 
@@ -33,6 +51,60 @@ class CloudNotAuthenticatedError(MeltanoCloudError):
         super().__init__(
             "You are not logged in to Meltano Cloud",
             "Run 'meltano cloud auth login' to log in or register for Meltano Cloud",
+        )
+
+
+class CloudApiClientIncompleteError(MeltanoCloudError):
+    """Only half of the API client is configured."""
+
+    def __init__(self, *, present: str, missing: str) -> None:
+        """Create a new exception.
+
+        Args:
+            present: The environment variable that is set.
+            missing: The environment variable that is not set.
+        """
+        super().__init__(
+            f"'{present}' is set, but '{missing}' is not",
+            f"Set '{missing}' to log in to Meltano Cloud with an API client, or "
+            f"unset '{present}' to log in with your browser",
+        )
+
+
+class CloudApiClientRejectedError(CloudAuthenticationError):
+    """Meltano Cloud did not accept the API client."""
+
+    def __init__(self, client_id: str, details: str | None = None) -> None:
+        """Create a new exception.
+
+        Args:
+            client_id: The ID of the API client.
+            details: The explanation that the identity provider gave.
+        """
+        suffix = f": {details}" if details else ""
+        super().__init__(
+            f"Meltano Cloud did not accept the API client '{client_id}'{suffix}",
+            "Check the client ID and secret, that the API client still exists "
+            "under 'API Keys' in your personal settings in Meltano Cloud, and that "
+            "it belongs to the deployment you are using",
+        )
+
+
+class CloudDiscoveryError(CloudAuthenticationError):
+    """A deployment did not say how to authenticate with it."""
+
+    def __init__(self, url: str, reason: str) -> None:
+        """Create a new exception.
+
+        Args:
+            url: The URL of the metadata that could not be used.
+            reason: Why it could not be used.
+        """
+        super().__init__(
+            "Unable to find out how to log in to Meltano Cloud. "
+            f"The metadata at {url} cannot be used: {reason}",
+            "No token or secret was sent. Check that 'MELTANO_CLOUD_API_URL' is "
+            "the API address of a Meltano Cloud deployment that supports this",
         )
 
 

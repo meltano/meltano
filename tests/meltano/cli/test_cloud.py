@@ -31,6 +31,9 @@ def id_token(claims: dict[str, t.Any]) -> str:
 def cloud_env(monkeypatch: pytest.MonkeyPatch, tmp_path: Path) -> None:
     """Point the CLI at a throwaway session, away from the real one."""
     monkeypatch.setenv("MELTANO_CLOUD_CREDENTIALS_PATH", str(tmp_path / "creds.json"))
+    monkeypatch.delenv("MELTANO_CLOUD_API_URL", raising=False)
+    monkeypatch.delenv("MELTANO_CLOUD_CLIENT_ID", raising=False)
+    monkeypatch.delenv("MELTANO_CLOUD_CLIENT_SECRET", raising=False)
     monkeypatch.setenv("MELTANO_SNOWPLOW_COLLECTOR_ENDPOINTS", "[]")
 
 
