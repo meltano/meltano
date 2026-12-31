@@ -31,7 +31,7 @@ curl https://cloud.example.com/.well-known/oauth-protected-resource/api
 ```json
 {
   "resource": "https://cloud.example.com/api",
-  "authorization_servers": ["https://identity.example.com/"],
+  "authorization_servers": ["<LOGIN_SERVER_URL>/"],
   "bearer_methods_supported": ["header"],
   "resource_name": "Meltano Cloud API",
   "meltano_cli_client_id": "..."
@@ -41,13 +41,15 @@ curl https://cloud.example.com/.well-known/oauth-protected-resource/api
 Field | Description
 ----- | -----------
 `resource` | The address of the API, which is also the `audience` to request a token for
-`authorization_servers` | The identity provider that issues tokens
+`authorization_servers` | The login server that issues tokens
 `meltano_cli_client_id` | Used by the [Meltano CLI](/reference/command-line-interface#cloud) to log in with a browser. An API client does not need it
 
-The identity provider publishes its `token_endpoint` at `.well-known/openid-configuration`:
+The login server is different for each deployment. In the commands below, replace `<LOGIN_SERVER_URL>` with the address in `authorization_servers`, without the `/` at the end.
+
+The login server publishes its `token_endpoint`:
 
 ```bash
-curl https://identity.example.com/.well-known/openid-configuration
+curl "<LOGIN_SERVER_URL>/.well-known/openid-configuration"
 ```
 
 ### 3. Request a token
@@ -55,7 +57,7 @@ curl https://identity.example.com/.well-known/openid-configuration
 Send the client ID and secret to the `token_endpoint`, with the `resource` from step 2 as the `audience`:
 
 ```bash
-curl https://identity.example.com/oauth/token \
+curl "<LOGIN_SERVER_URL>/oauth/token" \
   --data grant_type=client_credentials \
   --data client_id="$CLIENT_ID" \
   --data-urlencode client_secret="$CLIENT_SECRET" \
