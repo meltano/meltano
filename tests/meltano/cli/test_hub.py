@@ -4,6 +4,7 @@ import json
 import os
 import time
 import typing as t
+from importlib import import_module
 from unittest import mock
 
 import click.testing
@@ -158,11 +159,17 @@ class TestCliHubList:
             # Meltano Cloud is not used, so its address must not matter.
             monkeypatch.setenv("MELTANO_CLOUD_API_URL", "http://cloud.example.com/api")
 
-        credentials = mock.Mock(auth_header={}) if logged_in else None
+        class HubService(MeltanoHubService):
+            @staticmethod
+            def cloud_credentials() -> t.Any:
+                return mock.Mock(auth_header={}) if logged_in else None
+
+        # Replaced for the command only, because the project keeps its own Hub
+        # service for the tests that follow.
         monkeypatch.setattr(
-            MeltanoHubService,
-            "cloud_credentials",
-            staticmethod(lambda: credentials),
+            import_module("meltano.cli.hub"),
+            "MeltanoHubService",
+            HubService,
         )
         with requests_mock.Mocker(session=project.hub_service.session) as m:
             m.get(requests_mock.ANY, json={})
