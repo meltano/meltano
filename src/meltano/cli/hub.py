@@ -29,7 +29,6 @@ from structlog.stdlib import get_logger
 
 from meltano.cli.params import PluginTypeArg
 from meltano.cli.utils import CliEnvironmentBehavior, InstrumentedCmd, InstrumentedGroup
-from meltano.core.cloud.config import cloud_api_url
 from meltano.core.error import MeltanoError
 from meltano.core.hub import MeltanoHubService
 from meltano.core.plugin import PluginType
@@ -262,7 +261,7 @@ def list_plugins(
 
     # The Cloud index lists only the plugins that Meltano supports, so a plugin
     # that the reader looks for can be missing from it.
-    if hub_service.hub_api_url == cloud_api_url():
+    if hub_service.cloud_authenticated:
         click.secho(
             "Something missing? Contact the team at https://meltano.com/contact",
             fg="bright_yellow",
