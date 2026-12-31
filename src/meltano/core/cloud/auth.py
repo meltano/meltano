@@ -23,7 +23,7 @@ import sys
 import time
 import typing as t
 import webbrowser
-from contextlib import contextmanager, suppress
+from contextlib import contextmanager
 from http import HTTPStatus
 from urllib.parse import parse_qs, urlencode, urlparse
 
@@ -33,10 +33,15 @@ import structlog
 from meltano.core.cloud.client_credentials import ApiClient, ClientCredentialsService
 from meltano.core.cloud.config import (
     CLOUD_API_ROOT,
+    REQUEST_TIMEOUT_SECONDS,
     CloudAuthConfig,
     cloud_api_url,
 )
-from meltano.core.cloud.credentials import Credentials, CredentialsStore
+from meltano.core.cloud.credentials import (
+    Credentials,
+    CredentialsStore,
+    token_error_details,
+)
 from meltano.core.cloud.discovery import DiscoveryService
 from meltano.core.cloud.error import (
     CallbackServerError,
@@ -57,9 +62,6 @@ logger = structlog.stdlib.get_logger(__name__)
 
 # How long to wait between checks for the browser redirect.
 POLL_INTERVAL_SECONDS = 0.2
-
-# How long to wait for Auth0 to respond.
-REQUEST_TIMEOUT_SECONDS = 30
 
 SUCCESS_PAGE = """<!doctype html>
 <html lang="en">
@@ -504,12 +506,9 @@ class CloudAuthService:
         """
         api_url = cloud_api_url()
         stored = self.store.get()
-        is_stored = (
-            stored is not None
-            and stored.client_id == client.client_id
-            and stored.api_url == api_url
-        )
-        if is_stored and stored and not stored.is_expired:
+        if stored and (stored.client_id, stored.api_url) != (client.client_id, api_url):
+            stored = None  # This is another session, so neither use nor replace it.
+        if stored and not stored.is_expired:
             return stored
 
         if not request:
@@ -520,7 +519,7 @@ class CloudAuthService:
             return cached
 
         credentials = self._request_api_client_session(client, api_url)
-        if is_stored:
+        if stored:
             # Only renew a session that a login stored. Storing any other would
             # silently replace the user's own session.
             self.store.set(credentials)
@@ -679,10 +678,7 @@ class CloudAuthService:
 
     @staticmethod
     def _token_error_reason(response: requests.Response) -> str:
-        details = ""
-        with suppress(ValueError):
-            body = response.json()
-            details = body.get("error_description") or body.get("error") or ""
+        details = token_error_details(response)
         suffix = f": {details}" if details else ""
         return f"Meltano Cloud authentication failed{suffix}"
 

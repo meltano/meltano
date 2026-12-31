@@ -238,6 +238,19 @@ class TestTokenRequest:
         # The redirect was not followed, or the secret would have gone with it.
         assert len(token_requests(cloud)) == 1
 
+    def test_failed_request_does_not_expose_the_original_error(
+        self,
+        service: CloudAuthService,
+        cloud: requests_mock_module.Mocker,
+    ) -> None:
+        # The original error holds the request, and so the secret. A traceback
+        # must not show it.
+        cloud.post(TOKEN_URL, exc=requests.ConnectTimeout("timed out"))
+        with pytest.raises(CloudAuthenticationError) as exc_info:
+            service.require_credentials()
+        assert exc_info.value.__cause__ is None
+        assert exc_info.value.__suppress_context__
+
 
 class TestDiscovery:
     @pytest.mark.parametrize(

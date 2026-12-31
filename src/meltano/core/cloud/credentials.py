@@ -13,6 +13,9 @@ from pathlib import Path
 
 import structlog
 
+if t.TYPE_CHECKING:
+    import requests
+
 logger = structlog.stdlib.get_logger(__name__)
 
 # Treat tokens that are about to expire as expired, so that a token is not
@@ -192,6 +195,23 @@ class Credentials:
         # Auth0 only returns an ID token when 'openid' was requested, which is
         # not the case for a refresh, so keep the one we already have.
         return replace(refreshed, id_token=refreshed.id_token or self.id_token)
+
+
+def token_error_details(response: requests.Response) -> str | None:
+    """Get the reason that a token endpoint gave for refusing a request.
+
+    Args:
+        response: The response from the token endpoint.
+
+    Returns:
+        The reason, or `None` if the response does not give one.
+    """
+    try:
+        body = response.json()
+        details = body.get("error_description") or body.get("error")
+    except (AttributeError, ValueError):
+        return None
+    return str(details) if details else None
 
 
 @dataclass(slots=True)

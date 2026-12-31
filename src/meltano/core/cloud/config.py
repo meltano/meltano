@@ -50,6 +50,9 @@ LOGOUT_LINK = "https://link.meltano.com/logout"
 # How long to wait for the user to complete the login flow in their browser.
 LOGIN_TIMEOUT_SECONDS = 300.0
 
+# How long to wait for Meltano Cloud or its identity provider to respond.
+REQUEST_TIMEOUT_SECONDS = 30
+
 
 def is_loopback_url(url: str) -> bool:
     """Whether a URL is for this machine.

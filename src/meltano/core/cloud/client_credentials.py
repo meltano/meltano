@@ -15,7 +15,8 @@ from http import HTTPStatus
 
 import requests
 
-from meltano.core.cloud.credentials import Credentials
+from meltano.core.cloud.config import REQUEST_TIMEOUT_SECONDS
+from meltano.core.cloud.credentials import Credentials, token_error_details
 from meltano.core.cloud.discovery import DiscoveryService
 from meltano.core.cloud.error import (
     CloudApiClientIncompleteError,
@@ -25,9 +26,6 @@ from meltano.core.cloud.error import (
 
 CLIENT_ID_ENV_VAR = "MELTANO_CLOUD_CLIENT_ID"
 CLIENT_SECRET_ENV_VAR = "MELTANO_CLOUD_CLIENT_SECRET"  # noqa: S105
-
-# How long to wait for the identity provider to respond.
-REQUEST_TIMEOUT_SECONDS = 30
 
 # How long to use a token for when the identity provider does not say. This is
 # short, because the token cannot be told apart from one that has expired, but
@@ -127,10 +125,10 @@ class ClientCredentialsService:
             raise CloudAuthenticationError(reason, instruction) from None
 
         if response.status_code in REJECTED_STATUSES:
-            raise CloudApiClientRejectedError(
-                client.client_id,
-                self._error_details(response, client),
-            )
+            details = token_error_details(response)
+            # Never repeat the secret, even if the identity provider does.
+            details = details and details.replace(client.client_secret, "***")
+            raise CloudApiClientRejectedError(client.client_id, details)
 
         if response.status_code != HTTPStatus.OK:
             reason = (
@@ -154,13 +152,3 @@ class ClientCredentialsService:
                 "could not be read"
             )
             raise CloudAuthenticationError(reason, "Try again later") from None
-
-    @staticmethod
-    def _error_details(response: requests.Response, client: ApiClient) -> str | None:
-        try:
-            body = response.json()
-            details = body.get("error_description") or body.get("error")
-        except (AttributeError, ValueError):
-            return None
-        # Never repeat the secret, even if the identity provider does.
-        return str(details).replace(client.client_secret, "***") if details else None

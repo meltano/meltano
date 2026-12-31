@@ -8,7 +8,7 @@ from http import HTTPStatus
 import requests
 
 from meltano.core.cloud.auth import CloudAuthService
-from meltano.core.cloud.config import cloud_api_url
+from meltano.core.cloud.config import REQUEST_TIMEOUT_SECONDS, cloud_api_url
 from meltano.core.cloud.error import (
     CloudApiClientRejectedError,
     CloudApiError,
@@ -18,9 +18,6 @@ from meltano.core.cloud.error import (
 
 if t.TYPE_CHECKING:
     from collections.abc import Iterator
-
-# How long to wait for the API to respond.
-REQUEST_TIMEOUT_SECONDS = 30
 
 # How many items to request at a time.
 PAGE_SIZE = 100

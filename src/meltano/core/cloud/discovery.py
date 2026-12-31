@@ -16,7 +16,11 @@ from urllib.parse import urljoin, urlsplit, urlunsplit
 
 import requests
 
-from meltano.core.cloud.config import is_loopback_url, is_secure_url
+from meltano.core.cloud.config import (
+    REQUEST_TIMEOUT_SECONDS,
+    is_loopback_url,
+    is_secure_url,
+)
 from meltano.core.cloud.error import CloudDiscoveryError
 
 PROTECTED_RESOURCE_PATH = "/.well-known/oauth-protected-resource"
@@ -26,9 +30,6 @@ OPENID_CONFIGURATION_PATH = "/.well-known/openid-configuration"
 # browser login needs. RFC 9728 has no parameter for this, so Meltano Cloud adds
 # one to its protected resource metadata.
 CLI_CLIENT_ID_KEY = "meltano_cli_client_id"
-
-# How long to wait for the deployment or its identity provider to respond.
-REQUEST_TIMEOUT_SECONDS = 30
 
 
 @dataclass(frozen=True, slots=True)
