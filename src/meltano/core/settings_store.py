@@ -117,6 +117,35 @@ class StoreNotSupportedError(MeltanoError):
         super().__init__(reason, **kwds)
 
 
+def _as_list(value: t.Any, setting_def: SettingDefinition | None) -> list[t.Any]:  # noqa: ANN401
+    """Cast a value to a list without failing on unexpanded environment variables.
+
+    Args:
+        value: The value to cast.
+        setting_def: The setting definition used for casting, if available.
+
+    Returns:
+        The value as a list.
+    """
+    if value is None:
+        return []
+    if isinstance(value, list):
+        return value
+    if setting_def is None:
+        return [value]
+
+    try:
+        cast_value = setting_def.cast_value(value)
+    except ValueError:
+        # The string may contain an environment variable that `SettingsService`
+        # expands after the store manager returns it.
+        if isinstance(value, str) and "$" in value:
+            return [value]
+        raise
+
+    return cast_value if isinstance(cast_value, list) else [cast_value]
+
+
 def cast_setting_value(
     value: t.Any,  # noqa: ANN401
     metadata: dict[str, t.Any],
@@ -1176,6 +1205,11 @@ class AutoStoreManager(SettingsStoreManager):
     label = "the system database, `meltano.yml`, and `.env`"
     writable = True
 
+    #: Settings whose resolved value is extended by the value of another setting.
+    EXTENDED_SETTINGS: t.ClassVar[dict[str, str]] = {
+        "_select": "_select_extend",
+    }
+
     def __init__(self, *args, cache: bool = True, **kwargs):  # noqa: ANN002, ANN003
         """Initialise AutoStoreManager.
 
@@ -1308,29 +1342,25 @@ class AutoStoreManager(SettingsStoreManager):
             return SettingValueStore.DB
         return None
 
-    @override
-    def get(
+    def _get_first_value(
         self,
         name: str,
         setting_def: SettingDefinition | None = None,
         *,
         cast_value: bool = False,
-        **kwargs,  # noqa: ANN003
-    ) -> tuple[str | None, dict]:
-        """Get a Setting value by name and SettingDefinition.
+        **kwargs: t.Any,
+    ) -> tuple[t.Any, dict]:
+        """Get a value from the first store that provides one.
 
         Args:
             name: Setting name.
-            setting_def: SettingDefinition. If none is passed, one will be
-                discovered using `self.find_setting(name)`.
+            setting_def: SettingDefinition used to cast the value, if any.
             cast_value: Whether to cast the value according to `setting_def`.
             kwargs: Additional keyword arguments to pass to `manager.get()`.
 
         Returns:
-            A tuple containing the got value and accompanying metadata dictionary.
+            A tuple containing the value and its metadata.
         """
-        setting_def = setting_def or self.find_setting(name)
-
         metadata: dict = {}
         value = None
         found_source = None
@@ -1358,10 +1388,71 @@ class AutoStoreManager(SettingsStoreManager):
 
         found_source = t.cast("SettingValueStore", found_source)
         metadata["source"] = found_source
+        return value, metadata
+
+    @override
+    def get(
+        self,
+        name: str,
+        setting_def: SettingDefinition | None = None,
+        *,
+        cast_value: bool = False,
+        **kwargs,  # noqa: ANN003
+    ) -> tuple[t.Any, dict]:
+        """Get a Setting value by name and SettingDefinition.
+
+        Args:
+            name: Setting name.
+            setting_def: SettingDefinition. If none is passed, one will be
+                discovered using `self.find_setting(name)`.
+            cast_value: Whether to cast the value according to `setting_def`.
+            kwargs: Additional keyword arguments to pass to `manager.get()`.
+
+        Returns:
+            A tuple containing the got value and accompanying metadata dictionary.
+        """
+        setting_def = setting_def or self.find_setting(name)
+        value, metadata = self._get_first_value(
+            name,
+            setting_def,
+            cast_value=cast_value,
+            **kwargs,
+        )
+
+        if extension_name := self.EXTENDED_SETTINGS.get(name):
+            extension_def = self.find_setting(extension_name)
+            extension, extension_metadata = self._get_first_value(
+                extension_name,
+                extension_def,
+                **kwargs,
+            )
+            if extension:
+                base = _as_list(value, setting_def)
+                extended = _as_list(extension, extension_def)
+
+                # The inherited value from a parent plugin already has the
+                # parent's extension applied by the parent's settings service.
+                # Appending it again would duplicate the patterns.
+                inherited_extension = (
+                    metadata["source"] is SettingValueStore.INHERITED
+                    and extension_metadata["source"] is SettingValueStore.INHERITED
+                )
+                if not inherited_extension:
+                    value = [*base, *extended]
+                    metadata["expandable"] = bool(
+                        metadata.get("expandable")
+                        or extension_metadata.get("expandable"),
+                    )
+
+                    extension_source = t.cast(
+                        "SettingValueStore", extension_metadata["source"]
+                    )
+                    if extension_source.overrides(metadata["source"]):
+                        metadata["source"] = extension_source
 
         if auto_store := self.auto_store(name, setting_def=setting_def):
             metadata["auto_store"] = auto_store
-            metadata["overwritable"] = auto_store.can_overwrite(found_source)
+            metadata["overwritable"] = auto_store.can_overwrite(metadata["source"])
 
         return (
             cast_setting_value(value, metadata, setting_def)

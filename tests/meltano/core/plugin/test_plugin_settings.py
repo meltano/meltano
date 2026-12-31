@@ -104,6 +104,30 @@ def environment(project: Project) -> Generator[Environment | None]:
         project.deactivate_environment()
 
 
+@pytest.fixture
+def env_subject(
+    request: pytest.FixtureRequest,
+    tap: ProjectPlugin,
+    plugin_settings_service_factory: PluginSettingsServiceFactory,
+) -> PluginSettingsService:
+    """A settings service created while the ``dev`` environment is active."""
+    request.getfixturevalue("environment")
+    return plugin_settings_service_factory(tap)
+
+
+@pytest.fixture
+def restore_select(env_subject: PluginSettingsService) -> Generator[None]:
+    """Restore the class-scoped project's selection settings after a test.
+
+    ``project`` is class-scoped, so selection values written by one test leak
+    into the next one unless they are removed again. The cleanup runs before
+    ``environment`` is deactivated, so the environment store is still writable.
+    """
+    yield
+    env_subject.unset("_select")
+    env_subject.unset("_select_extend")
+
+
 class TestPluginSettingsService:
     def test_get_with_source(
         self,
@@ -319,6 +343,130 @@ class TestPluginSettingsService:
             env_plugin = dev_environment.config.plugins[PluginType.EXTRACTORS][0]
             assert dev_environment == environment
             assert env_plugin.config["test_environment"] == "THIS_IS_FROM_ENVIRONMENT"
+
+    @pytest.mark.usefixtures("restore_select")
+    def test_environment_select_extend(
+        self,
+        environment: Environment,
+        env_subject: PluginSettingsService,
+        project: Project,
+    ) -> None:
+        env_subject.unset("_select")
+        env_subject.unset("_select_extend")
+        env_subject.set(
+            "_select",
+            ["collection1.*", "collection2.*", "collection3.*"],
+            store=SettingValueStore.MELTANO_YML,
+        )
+        env_subject.set("_select_extend", ["!collection3.*"])
+
+        assert env_subject.get("_select") == [
+            "collection1.*",
+            "collection2.*",
+            "collection3.*",
+            "!collection3.*",
+        ]
+
+        # The merged list is resolved at read time and is not written back to
+        # `meltano.yml`.
+        with project.meltano_update() as meltano:
+            dev_environment = meltano.environments[0]
+            env_plugin = dev_environment.config.plugins[PluginType.EXTRACTORS][0]
+            assert env_plugin.extras["select_extend"] == ["!collection3.*"]
+            assert "select" not in env_plugin.extras
+
+        assert environment == project.environment
+
+    @pytest.mark.usefixtures("restore_select")
+    def test_environment_select_still_replaces(
+        self,
+        environment: Environment,
+        env_subject: PluginSettingsService,
+        project: Project,
+    ) -> None:
+        env_subject.unset("_select")
+        env_subject.unset("_select_extend")
+        env_subject.set(
+            "_select",
+            ["collection1.*", "collection2.*", "collection3.*"],
+            store=SettingValueStore.MELTANO_YML,
+        )
+        env_subject.set("_select", ["collection2.*"])
+        env_subject.set("_select_extend", ["!collection3.*"])
+
+        assert env_subject.get("_select") == ["collection2.*", "!collection3.*"]
+        assert environment == project.environment
+
+    @pytest.mark.usefixtures("restore_select")
+    def test_environment_select_without_extension(
+        self,
+        environment: Environment,
+        env_subject: PluginSettingsService,
+        project: Project,
+    ) -> None:
+        env_subject.unset("_select")
+        env_subject.unset("_select_extend")
+        env_subject.set(
+            "_select",
+            ["collection1.*", "collection2.*"],
+            store=SettingValueStore.MELTANO_YML,
+        )
+        env_subject.set("_select", ["collection3.*"])
+
+        # Without `select_extend`, the environment value still fully replaces
+        # the plugin-level value.
+        assert env_subject.get("_select") == ["collection3.*"]
+        assert environment == project.environment
+
+    @pytest.mark.usefixtures("restore_select")
+    def test_environment_select_extend_accepts_env_var(
+        self,
+        environment: Environment,
+        env_subject: PluginSettingsService,
+        project: Project,
+        monkeypatch: pytest.MonkeyPatch,
+    ) -> None:
+        env_subject.unset("_select")
+        env_subject.unset("_select_extend")
+        env_subject.set(
+            "_select",
+            ["collection1.*"],
+            store=SettingValueStore.MELTANO_YML,
+        )
+
+        env_var = env_subject.setting_env_vars(
+            env_subject.find_setting("_select_extend"),
+        )[0].key
+        monkeypatch.setenv(env_var, '["collection2.*", "!collection1.*"]')
+
+        assert env_subject.get("_select") == [
+            "collection1.*",
+            "collection2.*",
+            "!collection1.*",
+        ]
+        assert environment == project.environment
+
+    def test_inherited_select_extend_is_not_duplicated(
+        self,
+        monkeypatch: pytest.MonkeyPatch,
+        inherited_tap: ProjectPlugin,
+        plugin_settings_service_factory: PluginSettingsServiceFactory,
+    ) -> None:
+        parent = inherited_tap.parent
+        assert isinstance(parent, ProjectPlugin)
+
+        monkeypatch.setitem(parent.extras, "select", ["collection1.*", "collection2.*"])
+        monkeypatch.setitem(parent.extras, "select_extend", ["!collection2.*"])
+
+        subject = plugin_settings_service_factory(inherited_tap)
+
+        # The parent's settings service already applied its own extension, so
+        # the child must not append the inherited patterns a second time.
+        assert subject.get("_select") == [
+            "collection1.*",
+            "collection2.*",
+            "!collection2.*",
+        ]
 
     @pytest.mark.usefixtures("tap")
     def test_as_dict_process(self, subject: PluginSettingsService) -> None:

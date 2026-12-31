@@ -83,6 +83,38 @@ Environments are most powerful when [inheriting](/concepts/plugins#plugin-inheri
 Configuration that is set in an environment can be used to add or override configuration set in the base plugin configuration.
 This enables reuse of configuration common to multiple environments while making it easy to switch configuration for a specific environment.
 
+### Extending stream selection
+
+A `select` list defined in an environment replaces the plugin-level `select` list entirely, just like any other setting.
+This is usually what you want, but it means an environment cannot simply add or remove a few streams from a shared selection.
+
+For that use case, an environment can define `select_extend` instead.
+Its patterns are appended to the resolved `select` list, so exclusions such as `!collection3.*` subtract from the inherited selection while positive patterns add to it:
+
+```yaml
+plugins:
+  extractors:
+    - name: tap-mongodb
+      select: ["collection1.*", "collection2.*", "collection3.*"]
+
+environments:
+  - name: testing
+    config:
+      plugins:
+        extractors:
+          - name: tap-mongodb
+            select_extend: ["!collection3.*"]
+```
+
+When the `testing` environment is active, the effective selection is `["collection1.*", "collection2.*", "collection3.*", "!collection3.*"]`, which selects `collection1` and `collection2` and excludes `collection3`.
+The same rules apply when `select_extend` is set via an environment variable or stored in the system database.
+
+The two keys can be combined: `select` still replaces the plugin-level list, and `select_extend` is appended on top of the result.
+The merged list is resolved at read time, so `meltano config print --extras` shows the effective selection while `meltano.yml` keeps only the values you configured.
+
+Note that [`meltano select`](/reference/command-line-interface#select) writes to `select`, so running it in an environment replaces the plugin-level selection.
+Edit `select_extend` directly in `meltano.yml` to add or remove patterns from the inherited selection.
+
 ## The `env` mapping
 
 An Environment can define an `env` mapping that will be injected into the plugin(s) environment at runtime.
