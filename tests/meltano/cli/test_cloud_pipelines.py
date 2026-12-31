@@ -3,6 +3,7 @@ from __future__ import annotations
 import json
 import typing as t
 from functools import partial
+from unittest import mock
 from urllib.parse import parse_qs, urlparse
 
 import click
@@ -21,6 +22,7 @@ from meltano.core.cloud.error import (
     CloudWorkspaceNotFoundError,
     CloudWorkspaceNotSetError,
 )
+from meltano.core.schedule import ELTSchedule, JobSchedule
 from meltano.core.task_sets import TaskSets
 from meltano.core.task_sets_service import TaskSetsService
 
@@ -159,6 +161,56 @@ class TestCloudPipelinesList:
         queries = [parse_qs(urlparse(r.url).query) for r in api.request_history]
         assert [query["page"] for query in queries] == [["0"], ["1"]]
         assert api.request_history[-1].headers["Authorization"] == "Bearer at"
+
+    @pytest.mark.parametrize(
+        ("name", "job"),
+        (
+            pytest.param("orders", "orders", id="job"),
+            pytest.param("dailyload", "dailyLoad", id="job-renamed"),
+            pytest.param("daily-customers", "customers", id="schedule"),
+            pytest.param("eu-us-nightly-run", "customers", id="schedule-renamed"),
+            pytest.param("customers", None, id="job-with-a-schedule"),
+            pytest.param("shared", None, id="elt-schedule-named-as-a-job"),
+            pytest.param("dangling", None, id="schedule-of-an-unknown-job"),
+        ),
+    )
+    def test_matches_the_job_that_the_pipeline_runs(
+        self,
+        project: Project,
+        monkeypatch: pytest.MonkeyPatch,
+        name: str,
+        job: str | None,
+    ) -> None:
+        monkeypatch.setattr(
+            project.meltano,
+            "jobs",
+            [
+                TaskSets(name=name, tasks=["tap-mock target-mock"])
+                for name in ("orders", "dailyLoad", "customers", "shared")
+            ],
+        )
+        monkeypatch.setattr(
+            project.meltano,
+            "schedules",
+            [
+                JobSchedule(name="daily-customers", interval="@daily", job="customers"),
+                JobSchedule(
+                    name=" EU:US + Nightly run", interval=None, job="customers"
+                ),
+                JobSchedule(name="dangling", interval="@daily", job="removed"),
+                ELTSchedule(
+                    name="shared",
+                    interval="@daily",
+                    extractor="tap-mock",
+                    loader="target-mock",
+                    transform="skip",
+                ),
+            ],
+        )
+        client = mock.create_autospec(CloudClient, instance=True)
+        client.get_pipelines.return_value = [pipeline(name)]
+        service = pipelines_service.CloudPipelinesService(project, client)
+        assert [p.job for p in service.list_pipelines(WORKSPACE_ID)] == [job]
 
     @pytest.mark.usefixtures("outside_project")
     @pytest.mark.parametrize(

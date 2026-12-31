@@ -413,12 +413,20 @@ Neither format includes pipeline properties, because they can hold configuration
 
 #### How pipelines are matched to jobs
 
-A pipeline matches the [job](/reference/command-line-interface#job) in your project that has the same name. You can run that job locally with `meltano run <job>`.
+Meltano Cloud creates a pipeline for each [schedule](/reference/command-line-interface#schedule) in your project, and for each [job](/reference/command-line-interface#job) that no schedule runs:
+
+- A pipeline with the name of a schedule matches the job that the schedule runs.
+- A pipeline with the name of a job matches that job.
+
+Meltano Cloud writes pipeline names in lower case, and replaces colons, spaces and `+` with `-`. For example, the pipeline for the job `dailyLoad` is `dailyload`.
+
+You can run the matching job locally with `meltano run <job>`.
 
 A pipeline has no matching job when:
 
 - your local copy of the project is out of date, or is on a branch without the job
-- the project does not define a job with the name of the pipeline
+- the project does not define a schedule or job for the pipeline
+- the schedule runs an extractor and loader instead of a job
 - you run the command outside a Meltano project
 
 ## `compile`
