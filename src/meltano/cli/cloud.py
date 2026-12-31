@@ -330,8 +330,8 @@ def list_pipelines(
 ) -> None:
     """List the pipelines in a Meltano Cloud workspace.
 
-    Inside a Meltano project, each pipeline is shown with the job of the same
-    name, which you can run locally with 'meltano run <job>'.
+    Inside a Meltano project, each pipeline is shown with the job that it runs,
+    which you can run locally with 'meltano run <job>'.
 
     Read more at https://docs.meltano.com/reference/command-line-interface#pipelines
     """
