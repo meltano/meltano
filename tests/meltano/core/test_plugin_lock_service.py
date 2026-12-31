@@ -274,6 +274,17 @@ class TestHasUpdate:
         assert subject.has_update(locked) is False
 
     @pytest.mark.usefixtures("logged_in")
+    def test_malformed_cloud_address_is_not_checked(
+        self,
+        subject: PluginLockService,
+        locked: ProjectPlugin,
+        monkeypatch: pytest.MonkeyPatch,
+    ) -> None:
+        monkeypatch.setenv("MELTANO_CLOUD_API_URL", "http://cloud.example.com/api")
+        assert subject.checks_updates is False
+        assert subject.has_update(locked) is False
+
+    @pytest.mark.usefixtures("logged_in")
     def test_custom_and_inherited_plugins_are_not_checked(
         self,
         project: Project,
