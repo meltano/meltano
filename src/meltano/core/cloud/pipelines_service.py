@@ -3,12 +3,14 @@
 from __future__ import annotations
 
 import os
+import re
 import typing as t
 import uuid
 from dataclasses import dataclass
 
 from meltano.core.cloud.client import CloudClient
 from meltano.core.cloud.error import CloudWorkspaceIdError, CloudWorkspaceNotSetError
+from meltano.core.schedule import JobSchedule
 
 if t.TYPE_CHECKING:
     from meltano.core.project import Project
@@ -39,6 +41,18 @@ class CloudPipeline:
     status: str | None
     schedule: str | None
     job: str | None
+
+
+def _pipeline_name(name: str) -> str:
+    """Get the name that Meltano Cloud gives the pipeline of a schedule or job.
+
+    Args:
+        name: The name of the schedule or job.
+
+    Returns:
+        The name of the pipeline.
+    """
+    return re.sub(r":|[\s+]+", "-", name.strip(), flags=re.ASCII).lower()
 
 
 class CloudPipelinesService:
@@ -102,15 +116,13 @@ class CloudPipelinesService:
     def list_pipelines(self, workspace_id: str) -> list[CloudPipeline]:
         """List the pipelines in a workspace.
 
-        A pipeline matches the job of the same name.
-
         Args:
             workspace_id: The ID of the workspace.
 
         Returns:
             The pipelines, ordered by name.
         """
-        jobs = {job.name for job in self.project.meltano.jobs} if self.project else ()
+        jobs = self._jobs_by_pipeline_name()
         return [
             CloudPipeline(
                 id=pipeline["id"],
@@ -118,7 +130,34 @@ class CloudPipelinesService:
                 label=pipeline.get("label"),
                 status=pipeline.get("status"),
                 schedule=pipeline.get("schedule") or None,
-                job=pipeline["name"] if pipeline["name"] in jobs else None,
+                job=jobs.get(pipeline["name"]),
             )
             for pipeline in self.client.get_pipelines(workspace_id)
         ]
+
+    def _jobs_by_pipeline_name(self) -> dict[str, str | None]:
+        """Map the name of each pipeline that the project defines to its job.
+
+        Meltano Cloud creates a pipeline for each schedule, and for each job that
+        no schedule runs.
+
+        Returns:
+            The name of the job that each pipeline runs, or `None` for a schedule
+            that does not run a job in the project.
+        """
+        if not self.project:
+            return {}
+
+        jobs = {job.name for job in self.project.meltano.jobs}
+        scheduled = {
+            schedule.name: schedule.job if isinstance(schedule, JobSchedule) else None
+            for schedule in self.project.meltano.schedules
+        }
+        # The schedules come last, because Meltano Cloud deploys them last.
+        pipelines: dict[str, str | None] = {
+            job: job for job in jobs.difference(scheduled.values())
+        }
+        pipelines |= {
+            name: job if job in jobs else None for name, job in scheduled.items()
+        }
+        return {_pipeline_name(name): job for name, job in pipelines.items()}
