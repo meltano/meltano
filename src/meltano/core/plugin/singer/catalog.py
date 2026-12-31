@@ -625,20 +625,16 @@ class SchemaExecutor(CatalogExecutor):
         self._stream: Node | None = None
         self._rules = rules
 
-    def ensure_property(self, breadcrumb: list[str]) -> None:
-        """Create nodes for the breadcrumb and schema extra that matches."""
-        next_node: dict[str, t.Any] = self._stream[SCHEMA_KEY]  # type: ignore[index]  # ty:ignore[not-subscriptable]
+    def ensure_property(self, node: Node, breadcrumb: list[str]) -> None:
+        """Create nodes under `node` for the breadcrumb of a schema extra."""
+        next_node = node
 
         for idx, key in enumerate(breadcrumb):
             # If the key contains shell-style wildcards,
             # ensure property nodes exist for matching breadcrumbs.
-            if re.match(r"[*?\[\]]", key):
-                node_keys = next_node.keys()
-                if matching_keys := fnmatch.filter(node_keys, key):
-                    matching_breadcrumb = breadcrumb.copy()
-                    for key in matching_keys:
-                        matching_breadcrumb[idx] = key
-                        self.ensure_property(matching_breadcrumb)
+            if re.search(r"[*?\[\]]", key):
+                for matching_key in fnmatch.filter(next_node, key):
+                    self.ensure_property(next_node[matching_key], breadcrumb[idx + 1 :])
 
                 break
 
@@ -660,7 +656,7 @@ class SchemaExecutor(CatalogExecutor):
         node.setdefault(SCHEMA_KEY, {"type": "object"})
 
         for rule in SchemaRule.matching(self._rules, tap_stream_id):
-            self.ensure_property(rule.breadcrumb)
+            self.ensure_property(node[SCHEMA_KEY], rule.breadcrumb)
 
     @override
     def property_node(self, node: Node, path: str) -> None:
