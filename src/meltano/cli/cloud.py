@@ -3,21 +3,39 @@
 from __future__ import annotations
 
 __lazy_modules__ = {
+    "json",
     "meltano.core.cloud.auth",
     "meltano.core.cloud.credentials",
+    "meltano.core.cloud.error",
+    "meltano.core.cloud.pipelines_service",
+    "rich.box",
+    "rich.console",
+    "rich.table",
+    "rich.text",
     "webbrowser",
 }
 
+import json
 import typing as t
 import webbrowser
+from dataclasses import asdict
 
 import click
+from rich.box import SIMPLE_HEAD
+from rich.console import Console
+from rich.table import Table
+from rich.text import Text
 
-from meltano.cli.utils import InstrumentedCmd, InstrumentedGroup
+from meltano.cli.utils import CliEnvironmentBehavior, InstrumentedCmd, InstrumentedGroup
 from meltano.core.cloud.auth import CloudAuthService
+from meltano.core.cloud.error import CloudWorkspaceNotSetError
+from meltano.core.cloud.pipelines_service import CloudPipelinesService
 
 if t.TYPE_CHECKING:
+    from collections.abc import Sequence
+
     from meltano.core.cloud.credentials import Credentials
+    from meltano.core.cloud.pipelines_service import CloudPipeline, CloudWorkspace
 
 
 @click.group(
@@ -167,3 +185,114 @@ def status(*, offline: bool) -> None:
     if credentials.expires_at:
         click.echo(f"Session expires at:\t{credentials.expires_at.isoformat()}")
     click.echo(f"Credentials:\t\t{service.store.path}")
+
+
+@cloud.group(
+    cls=InstrumentedGroup,
+    name="pipelines",
+    short_help="Interact with Meltano Cloud pipelines.",
+)
+def pipelines() -> None:
+    """Interact with the pipelines in a Meltano Cloud workspace.
+
+    Read more at https://docs.meltano.com/reference/command-line-interface#pipelines
+    """
+
+
+def _render_workspaces(workspaces: Sequence[CloudWorkspace]) -> None:
+    """Print the workspaces that the user can choose from, to stderr.
+
+    Args:
+        workspaces: The workspaces to print.
+    """
+    if not workspaces:
+        click.echo("You do not have access to any Meltano Cloud workspaces.", err=True)
+        return
+
+    table = Table(box=SIMPLE_HEAD, pad_edge=False)
+    table.add_column("WORKSPACE", overflow="fold")
+    table.add_column("ID", no_wrap=True)
+    for workspace in workspaces:
+        table.add_row(Text(workspace.name), workspace.id)
+
+    click.echo("You can access these Meltano Cloud workspaces:", err=True)
+    Console(stderr=True).print(table)
+
+
+def _render_pipelines(pipelines: Sequence[CloudPipeline]) -> None:
+    """Print pipelines as a table.
+
+    Args:
+        pipelines: The pipelines to print.
+    """
+    table = Table(box=SIMPLE_HEAD, pad_edge=False)
+    for column in ("NAME", "LABEL", "STATUS", "SCHEDULE", "JOB"):
+        table.add_column(column, overflow="fold")
+
+    for pipeline in pipelines:
+        values = (
+            pipeline.name,
+            pipeline.label,
+            pipeline.status,
+            pipeline.schedule,
+            pipeline.job,
+        )
+        # Users choose these values, so do not read them as Rich markup.
+        table.add_row(*(Text(value or "-") for value in values))
+
+    Console().print(table)
+
+
+@pipelines.command(
+    cls=InstrumentedCmd,
+    name="list",
+    short_help="List the pipelines in a Meltano Cloud workspace.",
+    environment_behavior=CliEnvironmentBehavior.environment_optional_use_default,
+)
+@click.option(
+    "--workspace",
+    "workspace_id",
+    metavar="ID",
+    help=(
+        "ID of the workspace to list the pipelines of. "
+        "Defaults to the 'cloud.workspace_id' setting."
+    ),
+)
+@click.option(
+    "--format",
+    "list_format",
+    type=click.Choice(["table", "json"]),
+    default="table",
+    show_default=True,
+    help="Output format.",
+)
+@click.pass_context
+def list_pipelines(
+    ctx: click.Context,
+    *,
+    workspace_id: str | None,
+    list_format: str,
+) -> None:
+    """List the pipelines in a Meltano Cloud workspace.
+
+    Inside a Meltano project, each pipeline is shown with the job that it runs,
+    which you can run locally with 'meltano run <job>'.
+
+    Read more at https://docs.meltano.com/reference/command-line-interface#pipelines
+    """
+    service = CloudPipelinesService(ctx.obj["project"])
+
+    try:
+        workspace_id = service.resolve_workspace_id(workspace_id)
+    except CloudWorkspaceNotSetError:
+        _render_workspaces(service.list_workspaces())
+        raise
+
+    listed = service.list_pipelines(workspace_id)
+
+    if list_format == "json":
+        click.echo(json.dumps([asdict(pipeline) for pipeline in listed], indent=2))
+    elif listed:
+        _render_pipelines(listed)
+    else:
+        click.echo("This Meltano Cloud workspace has no pipelines.", err=True)

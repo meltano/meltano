@@ -9,7 +9,8 @@ from functools import cached_property, partial
 
 from structlog.stdlib import get_logger
 
-from meltano.core.cloud.config import CLOUD_API_ROOT
+from meltano.core.cloud.config import cloud_api_url
+from meltano.core.cloud.error import CloudApiUrlError
 from meltano.core.hub.client import MeltanoHubService
 from meltano.core.plugin.base import PluginDefinition, StandalonePlugin
 
@@ -279,11 +280,18 @@ class PluginLockService:
         # through Auth0, which a check for each plugin must not repeat. The
         # login is checked first, because building the Hub service for a user
         # who is logged out prints the login hint.
-        return bool(
-            # TODO: refactor this leaky call to be handled directly by CloudAuthService
-            MeltanoHubService.cloud_credentials()
-            and self.project.hub_service.hub_api_url == CLOUD_API_ROOT,
-        )
+        try:
+            return bool(
+                # TODO: refactor this leaky call to be handled directly by
+                # CloudAuthService
+                MeltanoHubService.cloud_credentials()
+                and self.project.hub_service.hub_api_url == cloud_api_url(),
+            )
+        except CloudApiUrlError:
+            # The check only advises, so an address that cannot be used must not
+            # stop a command that does not need Meltano Cloud.
+            logger.debug("Unable to check for plugin updates", exc_info=True)
+            return False
 
     def has_update(self, plugin: ProjectPlugin) -> bool:
         """Whether Meltano Cloud serves a definition other than the locked one.
