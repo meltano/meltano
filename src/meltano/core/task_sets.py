@@ -69,17 +69,24 @@ def _flat_split(items: Iterable | str) -> Generator[str]:
 class TaskSets(NameEq, Canonical):
     """A named entity that holds one or more tasks that can be executed by Meltano."""
 
-    def __init__(self, name: str, tasks: list[str] | list[list[str]]):
+    def __init__(
+        self,
+        name: str,
+        tasks: list[str] | list[list[str]],
+        state_id_suffix: str | None = None,
+    ):
         """Initialize a `TaskSets`.
 
         Args:
             name: The name of the job.
             tasks: The tasks that associated with this job.
+            state_id_suffix: The state ID suffix to run this job with.
         """
         super().__init__()
 
         self.name: str = name
         self.tasks: list[str] | list[list[str]] = tasks
+        self.state_id_suffix: str | None = state_id_suffix
 
     @t.overload
     def _as_args(self) -> list[str]: ...

@@ -86,3 +86,14 @@ class TestTaskSetsService:
 
         for job in expected_jobs:
             assert job in result
+
+    def test_update_keeps_state_id_suffix(self, subject: TaskSetsService) -> None:
+        name = "test_update_keeps_state_id_suffix"
+        subject.add(TaskSets(name=name, tasks=["a b"], state_id_suffix="suffix"))
+
+        # `meltano job set` only provides the tasks
+        subject.update(TaskSets(name=name, tasks=["c d"]))
+
+        job = subject.get(name)
+        assert job.tasks == ["c d"]
+        assert job.state_id_suffix == "suffix"

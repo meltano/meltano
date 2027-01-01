@@ -251,6 +251,38 @@ jobs:
       - tap-foo target-baz
 ```
 
+#### Job state ID suffix
+
+A job can also define a `state_id_suffix`, which is used in the generation of a state ID for each extractor/loader pair in the job:
+
+```yaml
+jobs:
+  - name: orders
+    tasks:
+      - tap-postgres target-snowflake
+    state_id_suffix: orders
+```
+
+With this definition, `meltano --environment=prod run orders` uses the state ID `prod:tap-postgres-to-target-snowflake:orders`. If you run several jobs at once, each one uses its own suffix.
+
+The suffix is taken from the first of these that is set:
+
+1. The `--state-id-suffix` option of [`meltano run`](/reference/command-line-interface#run), or the `MELTANO_RUN_STATE_ID_SUFFIX` environment variable
+1. The `state_id_suffix` of the job
+1. The [`state_id_suffix` of the active environment](/concepts/environments#state-id-suffix)
+
+Like that of an environment, the `state_id_suffix` of a job supports interpolation of environment variables.
+
+:::caution
+
+Adding, changing or removing the `state_id_suffix` of a job changes its state ID, so its next run will not find the existing state. Use [`meltano state copy`](/reference/command-line-interface#state) to keep it.
+
+The suffix only applies when the job is run by name, e.g. with `meltano run <job>` or `meltano schedule run <schedule>`. An orchestrator that runs each task of a job as its own `meltano run <plugins>` command, such as a generated Airflow DAG, does not use it.
+
+A run that uses the same environment and state backend as your production pipelines also updates their state. Use a separate environment for testing.
+
+:::
+
 You can learn more about how tasks are defined and run in the [`meltano job` documentation](/reference/command-line-interface#job).
 
 ### Schedules

@@ -25,6 +25,13 @@ class TestTaskSets:
             ["tap2", "target2"],
         ]
 
+    def test_state_id_suffix_serialization(self) -> None:
+        definition = {"name": "test", "tasks": ["tap target"]}
+        assert TaskSets.parse(definition).canonical() == definition
+
+        definition = {**definition, "state_id_suffix": "suffix"}
+        assert TaskSets.parse(definition).canonical() == definition
+
     def test_tasks_from_yaml_str(self) -> None:
         cases = [
             ("generic", "tap target", TaskSets(name="generic", tasks=["tap target"])),
