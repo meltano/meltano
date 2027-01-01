@@ -5,11 +5,13 @@ import platform
 import signal
 import typing as t
 import uuid
+from contextlib import suppress
 from datetime import datetime, timedelta, timezone
 from unittest import mock
 
 import pytest
 import time_machine
+from sqlalchemy.exc import OperationalError
 
 from meltano.core.error import MeltanoConfigurationError
 from meltano.core.job.job import (
@@ -112,6 +114,34 @@ class TestJob:
             subject.started_at + timedelta(seconds=seconds) for seconds in (0, 30, 60)
         ]
         assert subject.state is State.SUCCESS
+
+    @pytest.mark.asyncio
+    async def test_heartbeat_survives_db_error(self, session) -> None:
+        subject = self.sample_job().save(session)
+        real_save = subject.save
+        calls = 0
+
+        def flaky_save(sess: Session) -> Job:
+            nonlocal calls
+            calls += 1
+            if calls == 2:
+                msg = "UPDATE"
+                raise OperationalError(msg, {}, Exception("db unreachable"))
+            return real_save(sess)
+
+        with (
+            mock.patch.object(subject, "save", side_effect=flaky_save),
+            mock.patch.object(session, "rollback", wraps=session.rollback) as rollback,
+        ):
+            heartbeater = asyncio.ensure_future(subject._heartbeater(session, 0))
+            for _ in range(10):
+                await asyncio.sleep(0)
+            heartbeater.cancel()
+            with suppress(asyncio.CancelledError):
+                await heartbeater
+
+        assert calls > 2  # the heartbeat kept going after the failure
+        rollback.assert_called()
 
     @pytest.mark.asyncio
     @pytest.mark.parametrize("heartbeat_interval", (-1, 0, 300, 301))
