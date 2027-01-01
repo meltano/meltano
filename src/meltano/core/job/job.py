@@ -10,7 +10,9 @@ from contextlib import asynccontextmanager, contextmanager, suppress
 from datetime import datetime, timedelta, timezone
 from enum import Enum, IntEnum
 
+import structlog
 from sqlalchemy import Index, String, literal
+from sqlalchemy.exc import SQLAlchemyError
 from sqlalchemy.ext.hybrid import Comparator, hybrid_property
 from sqlalchemy.ext.mutable import MutableDict
 from sqlalchemy.orm import Mapped, mapped_column
@@ -25,6 +27,8 @@ from meltano.core.sqlalchemy import (
     JSONEncodedDict,
 )
 from meltano.core.utils import new_run_id
+
+logger = structlog.stdlib.get_logger(__name__)
 
 if t.TYPE_CHECKING:
     import sys
@@ -417,7 +421,14 @@ class Job(SystemModel):
         """
         while True:
             self._heartbeat()
-            self.save(session)
+            try:
+                self.save(session)
+            except SQLAlchemyError:
+                # A missed heartbeat must not end the task: roll back so the
+                # session stays usable for the rest of the run, and retry at
+                # the next interval.
+                logger.warning("Failed to record job heartbeat", exc_info=True)
+                session.rollback()
 
             await asyncio.sleep(heartbeat_interval)
 
