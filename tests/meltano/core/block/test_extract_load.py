@@ -649,6 +649,27 @@ class TestExtractLoadBlocks:
         assert extract_load_blocks.context.job is not None
         assert extract_load_blocks.context.job.run_id == run_id
 
+    def test_no_state_update_resolves_state_id_without_job(
+        self,
+        tap,
+        target,
+        project_with_environment: Project,
+    ) -> None:
+        # `--no-state-update` must still resolve the state ID and loader so
+        # saved state can be read, but must not create a job, since the job
+        # is what enables state saving.
+        builder = ELBContextBuilder(project_with_environment).with_no_state_update(
+            no_state_update=True,
+        )
+        elb_context = builder.context()
+        tap_block = builder.make_block(tap)
+        target_block = builder.make_block(target)
+        extract_load_blocks = ExtractLoadBlocks(elb_context, (tap_block, target_block))
+
+        assert not extract_load_blocks.context.update_state
+        assert extract_load_blocks.context.job is None
+        assert extract_load_blocks.context.state_id == "dev:tap-mock-to-target-mock"
+
 
 class TestExtractLoadUtils:
     def test_generate_state_id(self) -> None:

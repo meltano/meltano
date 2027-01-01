@@ -99,6 +99,7 @@ class ELBContext(ELContextProtocol):
         self.refresh_catalog = refresh_catalog
         self.force = force
         self.update_state = update_state
+        self.state_id: str | None = None
         self.state_id_suffix = state_id_suffix
         self.state_strategy = state_strategy
         self.run_id = run_id
@@ -362,25 +363,32 @@ class ExtractLoadBlocks(BlockSet[SingerBlock]):
 
         if not self.context.project.environment:
             self.context.job = None
+            self.context.state_id = None
 
-        elif self.context.update_state:
-            state_id = generate_state_id(
+        elif self.blocks:
+            # Always resolve the state ID and loader so the extractor can
+            # read saved state. Only create a job (which is what enables
+            # state saving and job logging) when state updates are enabled,
+            # so `--no-state-update` reads state without writing it.
+            self.context.state_id = generate_state_id(
                 self.context.project,
                 self.context.state_id_suffix,
                 self.head,
                 self.tail,
             )
-            self.context.job = Job(job_name=state_id)
             self.context.loader = self.blocks[-1].context
-            if self.context.run_id:
-                self.context.job.run_id = self.context.run_id
 
-            job_logging_service = JobLoggingService(self.context.project)
-            log_file = job_logging_service.generate_log_name(
-                self.context.job.job_name,
-                self.context.job.run_id,
-            )
-            self.output_logger = OutputLogger(log_file)
+            if self.context.update_state:
+                self.context.job = Job(job_name=self.context.state_id)
+                if self.context.run_id:
+                    self.context.job.run_id = self.context.run_id
+
+                job_logging_service = JobLoggingService(self.context.project)
+                log_file = job_logging_service.generate_log_name(
+                    self.context.job.job_name,
+                    self.context.job.run_id,
+                )
+                self.output_logger = OutputLogger(log_file)
 
         self._process_futures = None
         self._stdout_futures = None
@@ -509,7 +517,7 @@ class ExtractLoadBlocks(BlockSet[SingerBlock]):
             with legacy_log_handler.redirect_logging():
                 await self.run_with_job()
                 return
-        else:
+        elif not self.context.project.environment:
             logger.warning(
                 "No active environment, proceeding with stateless run! See "
                 "https://docs.meltano.com/reference/command-line-interface#run "

@@ -143,6 +143,7 @@ class ELTContext(ELContextProtocol):
         self.select_filter = select_filter or []
         self.catalog = catalog
         self.state = state
+        self.state_id: str | None = None
 
         self.base_output_logger = base_output_logger
         self.state_strategy = state_strategy

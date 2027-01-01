@@ -241,6 +241,51 @@ class TestSingerTap:
         elt_context.full_refresh = True
         await assert_state(None)
 
+    @pytest.mark.asyncio
+    async def test_look_up_state_without_job(
+        self,
+        subject: SingerTap,
+        session,
+        plugin_invoker_factory,
+        elt_context_builder,
+    ) -> None:
+        # With `--no-state-update` there is no job, but the context carries
+        # the state ID, so saved state must still be read.
+        state_id = "pytest_no_state_update"
+        job = Job(
+            job_name=state_id,
+            payload={"singer_state": {"bookmarks": {"stream": 1}}},
+            payload_flags=Payload.STATE,
+        )
+        job.start()
+        job.success()
+        job.save(session)
+        StateService(session=session).add_state(
+            state_id,
+            json.dumps(job.payload),
+            Payload.STATE,
+        )
+
+        elt_context = (
+            elt_context_builder.with_session(session)
+            .with_extractor(subject.name)
+            .context()
+        )
+        elt_context.job = None
+        elt_context.state_id = state_id
+
+        invoker: PluginInvoker = plugin_invoker_factory(subject, context=elt_context)
+        async with invoker.prepared(session):
+            await subject.look_up_state(invoker)
+            assert json.loads(invoker.files["state"].read_text()) == {
+                "bookmarks": {"stream": 1},
+            }
+
+            # `--full-refresh --no-state-update` reads no state either.
+            elt_context.full_refresh = True
+            await subject.look_up_state(invoker)
+            assert not invoker.files["state"].exists()
+
     @pytest.mark.order(1)
     @pytest.mark.asyncio
     async def test_discover_catalog(

@@ -88,7 +88,10 @@ install, no_install, only_install = get_install_options(include_only_install=Tru
 )
 @click.option(
     "--no-state-update",
-    help="Run without state saving. Applies to all pipelines.",
+    help=(
+        "Run without state saving. Saved state is still read, unless "
+        "`--full-refresh` is also specified. Applies to all pipelines."
+    ),
     show_envvar=True,
     envvar="MELTANO_RUN_NO_STATE_UPDATE",
     is_flag=True,
