@@ -419,6 +419,7 @@ class Job(SystemModel):
             session: the session to use for writing to the db
             heartbeat_interval: seconds between heartbeats
         """
+        failing = False
         while True:
             self._heartbeat()
             try:
@@ -426,9 +427,15 @@ class Job(SystemModel):
             except SQLAlchemyError:
                 # A missed heartbeat must not end the task: roll back so the
                 # session stays usable for the rest of the run, and retry at
-                # the next interval.
-                logger.warning("Failed to record job heartbeat", exc_info=True)
-                session.rollback()
+                # the next interval. Only the first failure of a streak is
+                # logged as a warning, to keep an outage from flooding the log.
+                log = logger.debug if failing else logger.warning
+                log("Failed to record job heartbeat", exc_info=True)
+                failing = True
+                with suppress(SQLAlchemyError):
+                    session.rollback()
+            else:
+                failing = False
 
             await asyncio.sleep(heartbeat_interval)
 

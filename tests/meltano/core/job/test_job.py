@@ -121,7 +121,7 @@ class TestJob:
         real_save = subject.save
         calls = 0
 
-        def flaky_save(sess):
+        def flaky_save(sess: Session) -> Job:
             nonlocal calls
             calls += 1
             if calls == 2:
