@@ -111,6 +111,12 @@ Later invocations of the plugin will use this file to determine the settings, in
   <p>Note that <a href="#custom-plugins">custom</a> and <a href="#plugin-inheritance">inherited</a> plugins do not get a lock file.</p>
 :::
 
+### Does a plugin lock file pin the installed package version?
+
+Not by itself. The lock file records the plugin definition, including its installation source, settings, and capabilities. If the effective `pip_url` is an unpinned package name, `meltano install` can still resolve a newer release.
+
+Commit the plugin lock file to keep the definition stable. To control which version of the plugin is installed, [pin the package version or Git commit in `pip_url`](/guide/plugin-management#pinning-a-plugin-to-a-specific-version). Pinning the plugin itself does not pin all of its dependencies.
+
 ## Types
 
 Meltano supports the following types of plugins:
