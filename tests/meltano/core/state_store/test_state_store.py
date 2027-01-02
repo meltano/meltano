@@ -516,6 +516,98 @@ class TestS3StateBackend:
 
         assert "meltano" in manager.client.meta.config.user_agent_extra
 
+    @pytest.mark.parametrize(
+        ("endpoint_url", "expected_endpoint_url"),
+        (
+            pytest.param(None, "https://s3.amazonaws.com", id="default-aws"),
+            pytest.param(
+                "http://localhost:9000",
+                "http://localhost:9000",
+                id="self-hosted",
+            ),
+            pytest.param(
+                "https://s3.us-west-004.backblazeb2.com",
+                "https://s3.us-west-004.backblazeb2.com",
+                id="b2",
+            ),
+        ),
+    )
+    def test_endpoint_url_without_explicit_credentials(
+        self,
+        monkeypatch: pytest.MonkeyPatch,
+        bucket: str,
+        prefix: str,
+        endpoint_url: str | None,
+        expected_endpoint_url: str,
+    ) -> None:
+        monkeypatch.delenv("AWS_ENDPOINT_URL", raising=False)
+        monkeypatch.delenv("AWS_ENDPOINT_URL_S3", raising=False)
+        monkeypatch.delenv("AWS_IGNORE_CONFIGURED_ENDPOINT_URLS", raising=False)
+
+        manager = S3StateStoreManager(
+            uri=f"s3://{bucket}/{prefix}",
+            endpoint_url=endpoint_url,
+            lock_timeout_seconds=10,
+        )
+
+        assert manager.client.meta.endpoint_url == expected_endpoint_url
+        assert "meltano" in manager.client.meta.config.user_agent_extra
+
+    def test_endpoint_url_from_settings_without_explicit_credentials(
+        self,
+        monkeypatch: pytest.MonkeyPatch,
+        project: Project,
+        bucket: str,
+        prefix: str,
+    ) -> None:
+        monkeypatch.delenv("AWS_ENDPOINT_URL", raising=False)
+        monkeypatch.delenv("AWS_ENDPOINT_URL_S3", raising=False)
+        monkeypatch.delenv("AWS_IGNORE_CONFIGURED_ENDPOINT_URLS", raising=False)
+
+        project.settings.set(["state_backend", "uri"], f"s3://{bucket}/{prefix}")
+        project.settings.unset(["state_backend", "s3", "aws_access_key_id"])
+        project.settings.unset(["state_backend", "s3", "aws_secret_access_key"])
+        project.settings.set(
+            ["state_backend", "s3", "endpoint_url"],
+            "http://localhost:9000",
+        )
+        try:
+            store = state_store_manager_from_project_settings(project.settings)
+            assert isinstance(store, S3StateStoreManager)
+            assert store.endpoint_url == "http://localhost:9000"
+            assert store.client.meta.endpoint_url == "http://localhost:9000"
+        finally:
+            project.settings.unset(["state_backend", "s3", "endpoint_url"])
+
+    def test_endpoint_url_env_var_fallback_and_override(
+        self,
+        monkeypatch: pytest.MonkeyPatch,
+        bucket: str,
+        prefix: str,
+    ) -> None:
+        monkeypatch.setenv("AWS_ENDPOINT_URL", "http://env-endpoint.local:9000")
+        monkeypatch.delenv("AWS_ENDPOINT_URL_S3", raising=False)
+        monkeypatch.delenv("AWS_IGNORE_CONFIGURED_ENDPOINT_URLS", raising=False)
+
+        default_manager = S3StateStoreManager(
+            uri=f"s3://{bucket}/{prefix}",
+            endpoint_url=None,
+            lock_timeout_seconds=10,
+        )
+        assert (
+            default_manager.client.meta.endpoint_url == "http://env-endpoint.local:9000"
+        )
+
+        override_manager = S3StateStoreManager(
+            uri=f"s3://{bucket}/{prefix}",
+            endpoint_url="http://explicit-endpoint.local:9000",
+            lock_timeout_seconds=10,
+        )
+        assert (
+            override_manager.client.meta.endpoint_url
+            == "http://explicit-endpoint.local:9000"
+        )
+
     def test_missing_aws_secret_access_key(
         self,
         aws_access_key_id: str,
