@@ -120,6 +120,8 @@ class TestSingerTap:
         invoker = plugin_invoker_factory(subject)
         async with invoker.prepared(session):
             invoker.files["catalog"].write_text("...")
+            # The class-scoped subject may retain state written by an earlier test.
+            invoker.files["state"].unlink(missing_ok=True)
             with mock.patch(
                 "meltano.core.plugin.singer.tap.logger.warning",
             ) as warning:
