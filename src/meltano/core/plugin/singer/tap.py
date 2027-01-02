@@ -178,12 +178,20 @@ class SingerTap(SingerPlugin):
             the command line arguments to be passed to the tap
         """
         args = ["--config", plugin_invoker.files["config"]]
+        capabilities = plugin_invoker.capabilities
+
+        if "catalog" in capabilities and "properties" in capabilities:
+            logger.warning(
+                "Extractor advertises both `catalog` and `properties` "
+                "capabilities. Meltano will use `--catalog`; remove "
+                "`catalog` if the extractor only supports `properties`.",
+            )
 
         catalog_path = plugin_invoker.files["catalog"]
         if file_has_data(catalog_path):
-            if "catalog" in plugin_invoker.capabilities:
+            if "catalog" in capabilities:
                 args += ["--catalog", catalog_path]
-            elif "properties" in plugin_invoker.capabilities:
+            elif "properties" in capabilities:
                 args += ["--properties", catalog_path]
             else:
                 logger.warning(
@@ -194,7 +202,7 @@ class SingerTap(SingerPlugin):
 
         state_path = plugin_invoker.files["state"]
         if file_has_data(state_path):
-            if "state" in plugin_invoker.capabilities:
+            if "state" in capabilities:
                 args += ["--state", state_path]
             else:
                 logger.warning(

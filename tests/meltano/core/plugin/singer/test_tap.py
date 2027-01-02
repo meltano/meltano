@@ -105,6 +105,41 @@ class TestSingerTap:
             ]
 
     @pytest.mark.asyncio
+    async def test_exec_args_warns_when_catalog_and_properties_are_advertised(
+        self,
+        subject: SingerTap,
+        session,
+        plugin_invoker_factory: Callable[[ProjectPlugin], PluginInvoker],
+        monkeypatch,
+    ) -> None:
+        monkeypatch.setattr(
+            subject,
+            "capabilities",
+            ["discover", "catalog", "properties", "state"],
+        )
+        invoker = plugin_invoker_factory(subject)
+        async with invoker.prepared(session):
+            invoker.files["catalog"].write_text("...")
+            # The class-scoped subject may retain state written by an earlier test.
+            invoker.files["state"].unlink(missing_ok=True)
+            with mock.patch(
+                "meltano.core.plugin.singer.tap.logger.warning",
+            ) as warning:
+                args = subject.exec_args(invoker)
+
+            assert args == [
+                "--config",
+                invoker.files["config"],
+                "--catalog",
+                invoker.files["catalog"],
+            ]
+            warning.assert_called_once_with(
+                "Extractor advertises both `catalog` and `properties` "
+                "capabilities. Meltano will use `--catalog`; remove "
+                "`catalog` if the extractor only supports `properties`.",
+            )
+
+    @pytest.mark.asyncio
     async def test_cleanup(
         self,
         subject: SingerTap,
