@@ -2180,7 +2180,7 @@ requires-dist = [
     { name = "requests", specifier = ">=2.32.3,<3" },
     { name = "rich", specifier = ">=15,<16" },
     { name = "ruamel-yaml", specifier = ">=0.18.6,<0.20" },
-    { name = "smart-open", specifier = ">=7.0.5,<9" },
+    { name = "smart-open", specifier = ">=7.0.5,<11" },
     { name = "snowplow-tracker", specifier = ">=1.0.4,<2" },
     { name = "sqlalchemy", marker = "python_full_version < '3.11'", specifier = ">=2.0.54,<2.1" },
     { name = "sqlalchemy", marker = "python_full_version >= '3.11'", specifier = ">=2.0.54,<2.2" },
@@ -4337,14 +4337,14 @@ wheels = [
 
 [[package]]
 name = "smart-open"
-version = "8.0.4"
+version = "10.1.0"
 source = { registry = "https://pypi.org/simple" }
 dependencies = [
     { name = "wrapt" },
 ]
-sdist = { url = "https://files.pythonhosted.org/packages/68/e3/1fb5c310b1f55d99ba51cb81b8f1a0e4b5f89be44de69405aeeb12814778/smart_open-8.0.4.tar.gz", hash = "sha256:8cff8321f0b0ae4bd9cb0cd0c507c135ad6aa980171248fca520b645fd6ff717", size = 62316, upload-time = "2026-10-17T19:34:45.106Z" }
+sdist = { url = "https://files.pythonhosted.org/packages/be/f2/bb0901aee0c9adc900b530b22395374ec50558d4f52ad4f87d0701dd02b3/smart_open-10.1.0.tar.gz", hash = "sha256:b84499f4e4ebb644509311309e945a005eefaef576fcd57fb6cf29b2a438a1fa", size = 67265, upload-time = "2026-12-26T17:07:28.637Z" }
 wheels = [
-    { url = "https://files.pythonhosted.org/packages/4e/6d/3a95e71d597ee03b3ddcf0ff154f2841b84d8724df2bb35a350493793ae9/smart_open-8.0.4-py3-none-any.whl", hash = "sha256:8a3a67679942fa40d1a93ed3aea37619b4b4ec5458f1d5a9228dfc301db11b4c", size = 73881, upload-time = "2026-10-17T19:34:43.624Z" },
+    { url = "https://files.pythonhosted.org/packages/2e/c8/d06484eb551dfe191254db1d29649c09d68ed85138e797c0ea0606683eb7/smart_open-10.1.0-py3-none-any.whl", hash = "sha256:7a264667e66cf0f81b58c20541b79934018c5eb6044d9cef0a2fee619e6a7eb5", size = 78217, upload-time = "2026-12-26T17:07:27.175Z" },
 ]
 
 [[package]]
