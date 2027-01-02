@@ -112,17 +112,18 @@ class S3StateStoreManager(CloudStateStoreManager):
                 aws_access_key_id=self.aws_access_key_id,
                 aws_secret_access_key=self.aws_secret_access_key,
             )
-            return session.client("s3", endpoint_url=self.endpoint_url, config=config)
-        if self.aws_secret_access_key:
+        elif self.aws_secret_access_key:
             raise InvalidStateBackendConfigurationException(  # noqa: TRY003
                 "AWS secret access key configured, but not AWS access key ID.",  # noqa: EM101
             )
-        if self.aws_access_key_id:
+        elif self.aws_access_key_id:
             raise InvalidStateBackendConfigurationException(  # noqa: TRY003
                 "AWS access key ID configured, but no AWS secret access key.",  # noqa: EM101
             )
-        session = boto3.Session()
-        return session.client("s3", config=config)
+        else:
+            session = boto3.Session()
+
+        return session.client("s3", endpoint_url=self.endpoint_url, config=config)
 
     @override
     def set_all(self, states: Iterable[MeltanoState]) -> int:

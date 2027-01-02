@@ -549,6 +549,22 @@ class TestS3StateStoreManager:
             assert kwargs["endpoint_url"] == subject.endpoint_url
             assert "meltano" in kwargs["config"].user_agent_extra
 
+    def test_client_default_credentials_passes_endpoint_url(self) -> None:
+        store_manager = S3StateStoreManager(
+            uri="s3://meltano/state",
+            endpoint_url="http://localhost:9000",
+            lock_timeout_seconds=10,
+        )
+        with patch("boto3.Session") as mock_session:
+            _ = store_manager.client
+            _ = store_manager.client
+            mock_session.assert_called_once_with()
+            mock_session.return_value.client.assert_called_once()
+            args, kwargs = mock_session.return_value.client.call_args
+            assert args == ("s3",)
+            assert kwargs["endpoint_url"] == "http://localhost:9000"
+            assert "meltano" in kwargs["config"].user_agent_extra
+
     def test_state_path(self, subject: S3StateStoreManager) -> None:
         assert subject.state_dir == "state"
 
