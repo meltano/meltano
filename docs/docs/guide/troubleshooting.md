@@ -126,6 +126,8 @@ In prior versions of the Singer spec, the `--properties` option was used instead
 If this is the case for a tap, ensure `properties` is set as a [capability](/contribute/plugins) for the tap instead of `catalog`.
 Then `meltano el` will accept the catalog file and will pass it to the tap using the appropriate flag.
 
+Declare only one of these capabilities. If both are set, Meltano prefers `--catalog` and logs a warning. A tap that only supports `--properties` will ignore `--catalog` and can extract no data without raising an error.
+
 For more information, please refer to the [plugin capabilities reference](/reference/plugin-definition-syntax#capabilities).
 
 ### Testing Specific Failing Streams

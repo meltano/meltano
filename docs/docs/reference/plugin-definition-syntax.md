@@ -136,13 +136,13 @@ The capabilities vary by plugin type. Below are the capabilities organized by ty
 
 Declares that the plugin supports stream and property selection using the `--catalog` CLI argument, which is a newer version of the [`--properties` capability](#properties-capability).
 
-Note: The `catalog` capability is a newer version of the [`properties` capability](#properties-capability). Singer taps which support field and stream selection logic should declare the `properties` or `catalog` capability, but not both.
+Note: The `catalog` capability is a newer version of the [`properties` capability](#properties-capability). Singer taps which support field and stream selection logic should declare the `properties` or `catalog` capability, but not both. If both are declared, Meltano passes `--catalog` and logs a warning.
 
 ### `properties` capability
 
 Declares that the plugin supports stream and property selection using the `--properties` CLI argument.
 
-Note: The `properties` capability is an older version of the [`--catalog` capability](#catalog-capability). Singer taps which support field and stream selection logic should declare the `properties` or `catalog` capability, but not both.
+Note: The `properties` capability is an older version of the [`--catalog` capability](#catalog-capability). Singer taps which support field and stream selection logic should declare the `properties` or `catalog` capability, but not both. If both are declared, Meltano passes `--catalog` and logs a warning.
 
 ### `discover` capability
 
